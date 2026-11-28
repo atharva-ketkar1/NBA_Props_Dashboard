@@ -347,6 +347,92 @@ def safe_prop_number(value, *, default=None, as_int=False):
         return int(number)
     return number
 
+# DraftKings' Action Network book_id, used as the canonical book for the closing
+# game-level spread/total overlays -- same book treated as primary everywhere else
+# in this app (draftkings.csv is the primary odds source). Falls back to whatever
+# book is present when DK didn't post that market.
+CLOSING_MARKETS_BOOK_ID = '15'
+
+
+def _load_closing_game_markets() -> dict:
+    """game_id -> {'markets', 'home_team_tricode', 'away_team_tricode'} from the
+    Supabase `game_markets_closing` table (one row per game_id, written once near
+    tip-off by master_cron -- see utils/game_markets_closing.py). Soft-fails to {}:
+    the table may not exist yet (migrations are applied by hand) or Supabase may be
+    unreachable in a local/offline run, same tolerance as every other Supabase read
+    in this module.
+    """
+    try:
+        from utils.supabase_client import get_supabase_client
+        sb = get_supabase_client()
+        resp = (
+            sb.table('game_markets_closing')
+            .select('game_id,markets,home_team_tricode,away_team_tricode')
+            .execute()
+        )
+        rows = resp.data or []
+    except Exception as e:
+        logger.warning("Could not load game_markets_closing for CL Spread/Total overlay: %s", e)
+        return {}
+    return {row['game_id']: row for row in rows if row.get('game_id')}
+
+
+def _load_closing_pts_lines() -> dict:
+    """(player_id, game_date) -> closing PTS prop line from Supabase
+    `historical_player_props`, preferring DraftKings ('dk') over FanDuel ('fd')
+    when both captured a closing line for the same game. Soft-fails to {}.
+    """
+    try:
+        from utils.supabase_client import get_supabase_client
+        sb = get_supabase_client()
+        resp = (
+            sb.table('historical_player_props')
+            .select('player_id,game_date,sportsbook,line')
+            .eq('stat_type', 'PTS')
+            .eq('is_closing_line', True)
+            .execute()
+        )
+        rows = resp.data or []
+    except Exception as e:
+        logger.warning("Could not load historical_player_props for CL Pts overlay: %s", e)
+        return {}
+
+    lines: dict = {}
+    for row in rows:
+        player_id, game_date = row.get('player_id'), row.get('game_date')
+        if player_id is None or not game_date:
+            continue
+        key = (player_id, game_date)
+        existing_book = lines.get(key, (None, None))[1]
+        if existing_book != 'dk':
+            lines[key] = (row.get('line'), row.get('sportsbook'))
+    return {key: value[0] for key, value in lines.items()}
+
+
+def _closing_market_book(markets_row: dict) -> dict:
+    markets = (markets_row or {}).get('markets') or {}
+    return markets.get(CLOSING_MARKETS_BOOK_ID) or next(iter(markets.values()), {})
+
+
+def _closing_spread_for_team(markets_row: dict, team_tricode: str):
+    if not markets_row or not team_tricode:
+        return None
+    book = _closing_market_book(markets_row)
+    spread = book.get('spread') or {}
+    if team_tricode == markets_row.get('home_team_tricode'):
+        return safe_prop_number(spread.get('home', {}).get('line'))
+    if team_tricode == markets_row.get('away_team_tricode'):
+        return safe_prop_number(spread.get('away', {}).get('line'))
+    return None
+
+
+def _closing_total_for_game(markets_row: dict):
+    if not markets_row:
+        return None
+    book = _closing_market_book(markets_row)
+    return safe_prop_number((book.get('total') or {}).get('line'))
+
+
 def load_csv(path):
     """Loads a CSV if it exists, else empty DF."""
     if os.path.exists(path):
@@ -406,6 +492,15 @@ def run_aggregation(stats_path, dk_path, fd_path, logs_path, shooting_path, assi
     opp_shot_type_data = load_json(opp_shot_type_path)
     play_type_data = load_json(play_type_path)
     boxscores_data = load_json(boxscores_path)
+
+    # Closing-line overlays (CL Spread / CL Total Pts / CL Pts). Both of these
+    # live only in Supabase -- there is no local scraper artifact for them, since
+    # game_markets_closing and the closing rows in historical_player_props are
+    # written straight to the DB by master_cron's existing pre-tip window. A
+    # missing table or unreachable Supabase degrades to {}, same as every other
+    # soft-failing enrichment in this function.
+    closing_game_markets = _load_closing_game_markets()
+    closing_pts_lines = _load_closing_pts_lines()
 
     print(f"      Loaded: Stats({len(df_stats)}), DK({len(df_dk)}), FD({len(df_fd)}), PP({len(df_pp)}), Logs({len(df_logs)}), Shooting({len(shooting_data)}), Assists({len(assists_data)}), OppAssist({len(opp_assist_data)}), OppDef({len(opp_def_data)}), ShotTypes({len(shot_type_data)}), OppShotTypes({len(opp_shot_type_data)}), PlayTypes({len(play_type_data.get('players', {}))})")
 
@@ -758,7 +853,11 @@ def run_aggregation(stats_path, dk_path, fd_path, logs_path, shooting_path, assi
         
         player_zones = shooting_data.get(row['PLAYER_NAME'], {})
         sorted_zones = sorted(
-            [{'zone': k, 'pct': int(v['percentage'])} for k, v in player_zones.items() if 'percentage' in v and str(v['percentage']).isdigit()],
+            [
+                {'zone': k, 'pct': int(str(v['percentage']).rstrip('%'))}
+                for k, v in player_zones.items()
+                if 'percentage' in v and str(v['percentage']).rstrip('%').isdigit()
+            ],
             key=lambda x: x['pct'], reverse=True
         ) if player_zones else []
         dsz_key = sorted_zones[0]['zone'] if len(sorted_zones) > 0 else None
@@ -820,6 +919,21 @@ def run_aggregation(stats_path, dk_path, fd_path, logs_path, shooting_path, assi
                     hist_opp_shot_type = opp_shot_type_data.get(hist_opp_name, {}).get('rankings', {})
                     gl_item['opp_ranks']['pull_up'] = hist_opp_shot_type.get('pullups', None)
                     gl_item['opp_ranks']['catch_and_shoot'] = hist_opp_shot_type.get('catchAndShoot', None)
+
+            # 8. Closing-line overlays (CL Spread / CL Total Pts / CL Pts). Keyed by
+            # GAME_ID/PLAYER_ID/GAME_DATE rather than opponent name, so unlike the
+            # ranks above these don't need `parts` to resolve.
+            # zfill(10): game_log's GAME_ID loses its leading zeros once pandas
+            # reads the column as numeric (confirmed in gamelogs_*.csv, which mixes
+            # 8- and 10-char GAME_ID strings depending on how the NBA API returned
+            # each row) -- Supabase's game_markets_closing.game_id is always the
+            # full 10-digit form, so the join misses every row without this.
+            game_markets_row = closing_game_markets.get(str(gl_item.get('GAME_ID', '')).zfill(10))
+            gl_item['cl_spread'] = _closing_spread_for_team(
+                game_markets_row, str(gl_item.get('TEAM_ABBREVIATION', ''))
+            )
+            gl_item['cl_total'] = _closing_total_for_game(game_markets_row)
+            gl_item['cl_pts'] = closing_pts_lines.get((pid, gl_item.get('GAME_DATE')))
 
         master_data[pid] = {
             "id": pid,

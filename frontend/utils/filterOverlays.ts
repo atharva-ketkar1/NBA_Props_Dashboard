@@ -314,6 +314,45 @@ export const OVERLAY_FILTER_DEFINITIONS: Record<string, OverlayFilterDefinition>
     getGameValue: (context) => toNumber(context.game?.margin),
     getComparisonValue: (context) => averageMetric(context.player?.game_log, (game) => toNumber(game?.margin)),
   },
+  /**
+   * `cl_spread` / `cl_total` / `cl_pts` are written per game by
+   * aggregator.py from Supabase's `game_markets_closing` (game-level
+   * spread/total, one row per game_id, captured near tip-off) and
+   * `historical_player_props` (the player's own closing PTS line). Both
+   * only cover games after those capture paths went live, so most of a
+   * season's games will have this and some won't -- same partial-coverage
+   * shape as every other backend-sourced overlay here.
+   */
+  'CL Spread': {
+    id: 'CL Spread',
+    label: 'CL Spread',
+    kind: 'numeric',
+    comparisonLabel: 'SEASON AVG',
+    fallbackUpcoming: 'graph_average',
+    isAvailable: (player) => hasGameMetric(player, 'cl_spread'),
+    getGameValue: (context) => toNumber(context.game?.cl_spread),
+    getComparisonValue: (context) => averageMetric(context.player?.game_log, (game) => toNumber(game?.cl_spread)),
+  },
+  'CL Total Pts': {
+    id: 'CL Total Pts',
+    label: 'CL Total Pts',
+    kind: 'numeric',
+    comparisonLabel: 'SEASON AVG',
+    fallbackUpcoming: 'graph_average',
+    isAvailable: (player) => hasGameMetric(player, 'cl_total'),
+    getGameValue: (context) => toNumber(context.game?.cl_total),
+    getComparisonValue: (context) => averageMetric(context.player?.game_log, (game) => toNumber(game?.cl_total)),
+  },
+  'CL Pts': {
+    id: 'CL Pts',
+    label: 'CL Pts',
+    kind: 'numeric',
+    comparisonLabel: 'SEASON AVG',
+    fallbackUpcoming: 'graph_average',
+    isAvailable: (player) => hasGameMetric(player, 'cl_pts'),
+    getGameValue: (context) => toNumber(context.game?.cl_pts),
+    getComparisonValue: (context) => averageMetric(context.player?.game_log, (game) => toNumber(game?.cl_pts)),
+  },
   'Def vs DPT': getRankFilter('Def vs DPT', 'Def vs DPT', 'dpt', (context) => {
     const plays = Array.isArray(context.player?.play_type_analysis) ? [...context.player.play_type_analysis] : [];
     if (!plays.length) return null;
