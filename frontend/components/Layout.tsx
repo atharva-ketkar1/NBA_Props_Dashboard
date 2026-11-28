@@ -6,9 +6,12 @@ interface LayoutProps {
   children: React.ReactNode;
   sidebarProps?: any;
   topNavProps?: Omit<React.ComponentProps<typeof TopNav>, 'onMenuClick'>;
+  // Independent "still working" signal, shown regardless of whether any
+  // skeleton beneath it happens to read correctly as loading content.
+  isLoading?: boolean;
 }
 
-export const Layout: React.FC<LayoutProps> = ({ children, sidebarProps, topNavProps }) => {
+export const Layout: React.FC<LayoutProps> = ({ children, sidebarProps, topNavProps, isLoading = false }) => {
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
 
   return (
@@ -16,6 +19,7 @@ export const Layout: React.FC<LayoutProps> = ({ children, sidebarProps, topNavPr
 
       {/* Top Navigation */}
       <TopNav onMenuClick={() => setIsSidebarOpen(true)} {...topNavProps} />
+      {isLoading && <div className="top-loading-bar" />}
 
       {/* Main Container - adds gap between TopNav and content, and creates the grid layout */}
       <div className="flex flex-1 min-h-0 overflow-y-auto overflow-x-hidden custom-scrollbar relative p-4 lg:p-4 gap-4 pb-0 items-start">

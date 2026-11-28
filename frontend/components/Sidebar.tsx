@@ -125,6 +125,7 @@ const CustomDropdown = ({ value, options, onChange, placeholder }: { value: stri
 interface SidebarProps {
     isOpen?: boolean;
     onClose?: () => void;
+    isLoading?: boolean;
     players: Player[];
     games?: Game[];
     activePlayerId?: number;
@@ -338,6 +339,26 @@ interface ProcessedGame extends Game {
     sportsbook?: SportsbookId;
 }
 
+// Mirrors GameCard's collapsed shape (two team-logo columns + a center time/score
+// block) so the sidebar reads as "games are about to appear here" rather than a
+// vague "Loading games..." string with nothing to anchor it to.
+const GameCardSkeleton: React.FC = () => (
+    <div className="border rounded-xl bg-bgElevation0 border-borderMedium mb-2 py-3 px-4 flex items-center justify-between">
+        <div className="flex flex-col items-center gap-1.5 w-[70px]">
+            <div className="skeleton-shimmer w-7 h-7 rounded-full" />
+            <div className="skeleton-shimmer w-10 h-2.5 rounded-md" />
+        </div>
+        <div className="flex flex-col items-center min-w-[70px] gap-1.5">
+            <div className="skeleton-shimmer w-8 h-2.5 rounded-md" />
+            <div className="skeleton-shimmer w-12 h-3 rounded-md" />
+        </div>
+        <div className="flex flex-col items-center gap-1.5 w-[70px]">
+            <div className="skeleton-shimmer w-7 h-7 rounded-full" />
+            <div className="skeleton-shimmer w-10 h-2.5 rounded-md" />
+        </div>
+    </div>
+);
+
 const GameCard: React.FC<{ game: ProcessedGame, isExpanded: boolean, onToggle: () => void, activePlayerId?: number, activeGameDate?: string | null, pendingPlayerId?: number, pendingGameDate?: string | null, activeSportsbook?: SportsbookId, propsAvailabilityByDate?: PlayerAvailabilityByDate, onSelectPlayer: (id: number, gameDate?: string | null) => void, onPrefetchPlayer?: (id: number, gameDate?: string | null) => void, statFilter: string, emptyPlayersLabel?: string }> = ({
     game, isExpanded, onToggle, activePlayerId, activeGameDate, pendingPlayerId, pendingGameDate, activeSportsbook, propsAvailabilityByDate = {}, onSelectPlayer, onPrefetchPlayer, statFilter, emptyPlayersLabel = 'No props posted for this game yet.'
 }) => {
@@ -439,7 +460,7 @@ const GameCard: React.FC<{ game: ProcessedGame, isExpanded: boolean, onToggle: (
 };
 
 export const Sidebar: React.FC<SidebarProps> = ({
-    isOpen = false, onClose, players, games = [], activePlayerId, onSelectPlayer,
+    isOpen = false, onClose, isLoading = false, players, games = [], activePlayerId, onSelectPlayer,
     activeGameDate, pendingPlayerId, pendingGameDate, activeSportsbook = 'dk', propsAvailabilityByDate = {}, activeTab = 'Points', onTabChange = () => { }, onPrefetchPlayer
 }) => {
     const statFilter = STAT_MAP[activeTab] || 'PTS';
@@ -703,9 +724,17 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
                 {/* Game List */}
                 <div className="min-h-0 flex-1 overflow-y-auto space-y-2 pr-1 custom-scrollbar -mr-2">
-                    {processedGames.length === 0 && (
+                    {processedGames.length === 0 && isLoading && !searchTerm && (
+                        <>
+                            {Array.from({ length: 4 }).map((_, i) => (
+                                <GameCardSkeleton key={i} />
+                            ))}
+                        </>
+                    )}
+
+                    {processedGames.length === 0 && (!isLoading || searchTerm) && (
                         <div className="text-center py-8 text-gray-600 text-xs">
-                            {searchTerm ? 'No matches found.' : 'Loading games...'}
+                            {searchTerm ? 'No matches found.' : 'No games today.'}
                         </div>
                     )}
 

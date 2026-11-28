@@ -867,6 +867,17 @@ function hasLoadedPlayerDetail(player?: Player | null) {
 function App() {
   const [rawData, setRawData] = useState<Player[]>([]);
   const [loading, setLoading] = useState(true);
+  // Distinct from "loading": the initial fetch itself failed (network/5xx/timeout),
+  // as opposed to succeeding with zero props. Without this, a failed fetch fell
+  // through to the same "No props are available yet" copy as a legitimate off-night,
+  // so a broken fetch and a quiet slate were indistinguishable to the user.
+  const [loadError, setLoadError] = useState(false);
+  const [retryTick, setRetryTick] = useState(0);
+  const retryInitialLoad = React.useCallback(() => {
+    setLoadError(false);
+    setLoading(true);
+    setRetryTick((tick) => tick + 1);
+  }, []);
   const [selectedIndex, setSelectedIndex] = useState(0);
   const [selectedPlayerId, setSelectedPlayerId] = useState<number | null>(null);
   const [selectedGameDate, setSelectedGameDate] = useState<string | null>(null);
@@ -1280,6 +1291,7 @@ function App() {
 
           if (isInitial) {
             setLoading(false);
+            setLoadError(false);
           }
         } catch (err) {
           if (cancelled) return;
@@ -1287,6 +1299,7 @@ function App() {
           if (isInitial) {
             setLoading(false);
             setIsEdgeLoading(false);
+            setLoadError(true);
           }
         }
       };
@@ -1334,14 +1347,16 @@ function App() {
           ]));
           setIsEdgeLoading(false);
           setLoading(false);
+          setLoadError(false);
         })
         .catch(err => {
           console.error('Failed to load data:', err);
           setIsEdgeLoading(false);
           setLoading(false);
+          setLoadError(true);
         });
     }
-  }, [USE_DB, FULL_DB_POLL_MS, activeSportsbook]);
+  }, [USE_DB, FULL_DB_POLL_MS, activeSportsbook, retryTick]);
 
   // 1b. Hot refresh for live lines + history metadata
   useEffect(() => {
@@ -2285,7 +2300,8 @@ function App() {
 
   if (loading) {
     return (
-      <Layout sidebarProps={{
+      <Layout isLoading sidebarProps={{
+        isLoading: true,
         players: [],
         games: currentSlateGames,
         activePlayerId: null,
@@ -2297,6 +2313,38 @@ function App() {
         onTabChange: handleTabChange,
       }} topNavProps={topNavProps}>
         <DashboardSkeleton />
+      </Layout>
+    );
+  }
+
+  if (loadError && playersWithProps.length === 0) {
+    return (
+      <Layout sidebarProps={{
+        players: [],
+        games: currentSlateGames,
+        activePlayerId: null,
+        activeGameDate: null,
+        activeSportsbook,
+        propsAvailabilityByDate,
+        onSelectPlayer: () => { },
+        activeTab,
+        onTabChange: handleTabChange,
+      }} topNavProps={topNavProps}>
+        <div className="flex min-h-[360px] items-center justify-center text-white">
+          <div className="max-w-md text-center">
+            <p className="text-lg font-semibold">Couldn't load data.</p>
+            <p className="mt-2 text-sm text-fgSubtle">
+              The initial fetch failed, likely a network issue. Check your connection and retry.
+            </p>
+            <button
+              type="button"
+              onClick={retryInitialLoad}
+              className="mt-4 rounded-card border border-borderMedium bg-bgElevation1 px-4 py-2 text-sm font-medium text-white hover:bg-bgElevation2"
+            >
+              Retry
+            </button>
+          </div>
+        </div>
       </Layout>
     );
   }
