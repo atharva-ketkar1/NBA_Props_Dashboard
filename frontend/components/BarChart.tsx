@@ -109,6 +109,25 @@ const mergeActionNetworkMarkets = (
     });
 };
 
+// Relative bar heights for the loading placeholder, echoing DashboardSkeleton's chart
+// shape so the two don't visually disagree about what "a chart is loading" looks like.
+const SKELETON_BAR_HEIGHTS = [38, 62, 45, 80, 55, 70, 40, 90, 50, 65, 35, 75, 58, 42, 48, 72, 40, 60, 52];
+
+const BarChartSkeleton: React.FC = () => (
+    <div className="bg-bgElevation0 w-full h-full min-h-[380px] sm:min-h-[450px] aspect-[4/3] lg:aspect-auto select-none relative rounded-xl shadow-2xl overflow-hidden flex flex-col">
+        <div className="flex-1 flex items-end gap-2 px-10 pb-20 pt-16">
+            {SKELETON_BAR_HEIGHTS.map((h, i) => (
+                <div
+                    key={i}
+                    className="skeleton-shimmer flex-1 rounded-t-md"
+                    style={{ height: `${h}%` }}
+                />
+            ))}
+        </div>
+        <div className="absolute bottom-10 left-1/2 -translate-x-1/2 w-24 h-3 rounded-md skeleton-shimmer" />
+    </div>
+);
+
 export const BarChart: React.FC<BarChartProps> = ({ player, activeTab, activeSportsbook, customLine, onCustomLineChange, activeFilterOverlay, baseStat = 'average', activeTeammateFilter, isFiltersOpen, historicalGameCount, activeSeason }) => {
     const statKey = STAT_LABELS[activeTab] || 'PTS';
     const chartMode = CHART_MODE_FILTERS.has(activeFilterOverlay ?? '') ? activeFilterOverlay : null;
@@ -505,6 +524,16 @@ export const BarChart: React.FC<BarChartProps> = ({ player, activeTab, activeSpo
     }, [chartPlayer, statKey, activeSportsbook, activeTeammateFilter, scheduleData, overlayDefinition, chartMode, isFiltersOpen, historicalGameCount, activeSeason, isMobile, baseStat]);
 
     if (!player) return null;
+
+    // First-ever selection of a player whose detail hasn't arrived yet: there's no
+    // previous chart to hold onto (stableChartPlayer is still unset), so the chart
+    // would otherwise render with an empty game_log for a beat while the header and
+    // sidebar -- which don't need game_log -- are already showing. A skeleton reads
+    // as "the chart is coming" instead of a blank panel popping into bars later.
+    const isChartLoading = shouldHoldPreviousChart && !stableChartPlayer;
+    if (isChartLoading) {
+        return <BarChartSkeleton />;
+    }
 
     // --- Responsive SVG Layout Constants ---
     const VIEWBOX_WIDTH = isMobile ? 650 : (isFiltersOpen ? 700 : 1000); // Internal coordinate system width dynamcially adjusts to prevent shrinking
