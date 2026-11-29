@@ -736,6 +736,14 @@ export function rankSimilarPlayers({
   // this in requestAnimationFrame + setTimeout to keep it off the paint path.
   const scored = pool
     .filter((candidate) => candidate.id !== player.id)
+    // Hard filter, not a preference. A teammate shares the target's own
+    // schedule, pace and (half the time) this very game, so they are not a
+    // weaker comp -- they are not a comp. This used to be a soft +0.03
+    // nudge, which nothing in the scoring scale (archetype distances run
+    // ~0.3-1.0+) could ever outweigh, so a teammate could and did win a top
+    // slot, especially in the "matchup history still loading" window where
+    // the candidate pool collapses to just the two rosters in tonight's game.
+    .filter((candidate) => candidate.team !== player.team)
     .filter((candidate) => positionsAreCompatible(player.position, candidate.position))
     // Hard filter, not a preference. "Similar players" means similar players
     // measured against the team this prop is going up against -- the table
@@ -771,10 +779,6 @@ export function rankSimilarPlayers({
         ? normalizedDistance(candidatePrimary, selectedPrimary)
         : normalizedDistance(candidateLine, selectedLine);
 
-      // Same-team players share schedule, pace and opponent, which makes their
-      // history less independent evidence than a comp from another roster.
-      const sameTeamPenalty = candidate.team === player.team ? 0.03 : 0;
-
       // Role prominence, as a first-class term rather than one feature of ~33.
       //
       // The archetype vector is deliberately scale-free, which is what stopped
@@ -806,11 +810,9 @@ export function rankSimilarPlayers({
           // by starting to pull Gobert's comps apart. Taking the middle rather
           // than an edge so the choice is not balanced on a cliff.
           + (productionGap * 0.60)
-          + sameTeamPenalty
         : (archetypeDistance * 0.70)
           + (lineGap * 0.20)
-          + (positionDistance * 0.10)
-          + sameTeamPenalty;
+          + (positionDistance * 0.10);
 
       return {
         id: candidate.id,
