@@ -14,6 +14,7 @@ interface MovementPoint {
     label: string;
     over: number | null;
     under: number | null;
+    synthetic?: boolean;
 }
 
 interface SparklineProps {
@@ -34,6 +35,16 @@ const SB_MAP: Record<string, string> = { dk: 'draftkings', fd: 'fanduel' };
 // chart ending at the last change. A diagonal between 6am and 9pm would imply a
 // drift that never happened.
 const CARRY_FORWARD_MAX_HOURS = 36;
+
+// Real dots only mark the moments the line actually moved, so a line that
+// opened and sat unchanged for days draws one dot "3 days ago" next to one
+// dot "now" -- correct, but it reads as a change that just happened. These
+// are not real snapshots (the unchanged ticks were compacted out before
+// reaching Supabase; see upsert_market_history._compact_snapshots_for_supabase),
+// so they're spaced evenly rather than at the true ~5min cadence, and styled
+// smaller/fainter than a real change so they never look like one.
+const SYNTHETIC_TARGET_COUNT = 6;
+const SYNTHETIC_MIN_INTERVAL_MS = 90 * 60_000;
 
 const formatOdds = (odds: number | null) => {
     if (odds === null || Number.isNaN(odds)) return null;
@@ -129,6 +140,28 @@ export const LineMovementSparkline: React.FC<SparklineProps> = ({ movements, pla
     const hoursSinceLast = (now.getTime() - lastPoint.time.getTime()) / 3_600_000;
     const axisEnd = hoursSinceLast > 0 && hoursSinceLast < CARRY_FORWARD_MAX_HOURS ? now : lastPoint.time;
 
+    // Fill flat stretches with evenly-spaced "unchanged" markers so a line that
+    // last moved days ago doesn't read as having just changed. Each segment
+    // between two real points (and from the last real point out to "now") gets
+    // its own share of synthetic dots, holding that segment's value.
+    const fullSpanMs = axisEnd.getTime() - dataPoints[0].time.getTime();
+    const interval = Math.max(SYNTHETIC_MIN_INTERVAL_MS, fullSpanMs / (SYNTHETIC_TARGET_COUNT + 1));
+    const displayPoints: MovementPoint[] = [];
+    dataPoints.forEach((pt, i) => {
+        displayPoints.push(pt);
+        const segmentEnd = i === dataPoints.length - 1 ? axisEnd : dataPoints[i + 1].time;
+        const segmentStart = pt.time.getTime();
+        const segmentEndMs = segmentEnd.getTime();
+        for (let t = segmentStart + interval; t < segmentEndMs - interval * 0.5; t += interval) {
+            displayPoints.push({ ...pt, time: new Date(t), synthetic: true });
+        }
+        // Anchor the carried-forward tail exactly at "now" so the emphasized
+        // current-value dot doesn't sit short of the axis end.
+        if (i === dataPoints.length - 1 && segmentEndMs > segmentStart) {
+            displayPoints.push({ ...pt, time: new Date(segmentEndMs), synthetic: true });
+        }
+    });
+
     const distinctDayKeys = new Set([...dataPoints.map((point) => dateKey(point.time)), dateKey(axisEnd)]);
     const showDateContext = distinctDayKeys.size > 1 || dateKey(dataPoints[0].time) !== todayKey;
 
@@ -144,7 +177,7 @@ export const LineMovementSparkline: React.FC<SparklineProps> = ({ movements, pla
     const cW = VW - PAD.left - PAD.right;
     const cH = VH - PAD.top - PAD.bottom;
 
-    const vals = dataPoints.map(d => d.val);
+    const vals = displayPoints.map(d => d.val);
     let minV = Math.min(...vals);
     let maxV = Math.max(...vals);
     if (minV === maxV) {
@@ -163,7 +196,7 @@ export const LineMovementSparkline: React.FC<SparklineProps> = ({ movements, pla
     const xFor = (time: number) => PAD.left + ((time - timeMin) / timeRange) * cW;
     const yFor = (val: number) => PAD.top + cH - ((val - minV) / valRange) * cH;
 
-    const points = dataPoints.map(dp => ({ ...dp, x: xFor(dp.time.getTime()), y: yFor(dp.val) }));
+    const points = displayPoints.map(dp => ({ ...dp, x: xFor(dp.time.getTime()), y: yFor(dp.val) }));
     const rightEdge = PAD.left + cW;
 
     // A step, not a polyline: hold the previous value across to the moment it
@@ -225,18 +258,25 @@ export const LineMovementSparkline: React.FC<SparklineProps> = ({ movements, pla
                     {/* Main line */}
                     <path d={pathD} fill="none" stroke={strokeColor} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
 
-                    {/* Dot on each moment the line moved — the opening included */}
-                    {points.map((p, i) => (
-                        <circle
-                            key={`dot-${i}`}
-                            cx={p.x}
-                            cy={p.y}
-                            r={i === points.length - 1 ? 3 : 2}
-                            fill={strokeColor}
-                            stroke="#111113"
-                            strokeWidth="1.5"
-                        />
-                    ))}
+                    {/* Real dots mark a moment the line moved (opening included).
+                        Faint small dots are evenly-spaced fillers showing the line
+                        held — not real snapshots, so they never get the bold styling. */}
+                    {points.map((p, i) => {
+                        const isLast = i === points.length - 1;
+                        const faint = p.synthetic && !isLast;
+                        return (
+                            <circle
+                                key={`dot-${i}`}
+                                cx={p.x}
+                                cy={p.y}
+                                r={faint ? 1.3 : isLast ? 3 : 2}
+                                fill={strokeColor}
+                                fillOpacity={faint ? 0.45 : 1}
+                                stroke={faint ? 'none' : '#111113'}
+                                strokeWidth={faint ? 0 : 1.5}
+                            />
+                        );
+                    })}
 
                     {/* Invisible hit areas for hover */}
                     {points.map((p, i) => {
@@ -274,7 +314,10 @@ export const LineMovementSparkline: React.FC<SparklineProps> = ({ movements, pla
                             {formatVal(hovered.val)}
                             {hoveredOdds && <span className="text-fgSubtle font-semibold ml-1">({hoveredOdds})</span>}
                         </div>
-                        <div className="text-fgSubtle">{formatTimestamp(hovered.time)}</div>
+                        <div className="text-fgSubtle">
+                            {formatTimestamp(hovered.time)}
+                            {hovered.synthetic && <span className="opacity-60"> (unchanged)</span>}
+                        </div>
                     </div>
                 )}
             </div>
