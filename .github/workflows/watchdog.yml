@@ -83,10 +83,10 @@ jobs:
         run: |
           jq -n \
             --arg topic "$NTFY_TOPIC" \
-            --arg message "${SUMMARY:-the health check failed; see the run log}" \
+            --arg message "${SUMMARY:-The health check failed. See the run log for details.}" \
             --arg url "$RUN_URL" \
-            '{topic: $topic, title: "BROKEN: NBA dashboard watchdog",
-                message: $message, priority: 5, tags: ["rotating_light"],
+            '{topic: $topic, title: "Broken: NBA dashboard watchdog",
+                message: $message, priority: 5,
                 click: $url}' > ntfy.json
           curl -sS -X POST -H 'content-type: application/json' \
             --data @ntfy.json "${NTFY_SERVER:-https://ntfy.sh}" \
@@ -115,9 +115,9 @@ jobs:
           # jq ships on ubuntu-latest and is used here so the message is always
           # valid JSON no matter what characters the summary contains.
           jq -n \
-            --arg summary "${SUMMARY:-the health check failed; see the run log}" \
+            --arg summary "${SUMMARY:-The health check failed. See the run log for details.}" \
             --arg url "$RUN_URL" \
-            '{content: ("**NBA pipeline watchdog**\n" + $summary + "\n" + $url)}' \
+            '{content: ("**NBA dashboard watchdog: broken**\n" + $summary + "\n" + $url)}' \
             > payload.json
           curl -sS -X POST -H 'content-type: application/json' \
             --data @payload.json "$WEBHOOK" \

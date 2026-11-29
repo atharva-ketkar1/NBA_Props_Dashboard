@@ -184,16 +184,14 @@ def send_incident(action):
             f"Recovered: {label}",
             f"Back to succeeding after {_hours(action.get('down_for_s'))} down.",
             priority=PRIORITY_RECOVERED,
-            tags=["white_check_mark"],
         )
 
-    prefix = "Still broken" if kind == "reminder" else "BROKEN"
+    prefix = "Still broken" if kind == "reminder" else "Broken"
     priority = PRIORITY_REMINDER if kind == "reminder" else PRIORITY_OPEN
     return push(
         f"{prefix}: {label}",
         _lines(record, reason, now=action.get("now")),
         priority=priority,
-        tags=["rotating_light"],
     )
 
 
@@ -212,14 +210,13 @@ def send_incident_batch(actions):
     first = opened[0]
     body = [f"{len(opened)} units are broken at once, which usually means one shared "
             f"cause (network, proxy, Supabase or the host itself).", ""]
-    body.extend(f"• {name}" for name in names if name)
+    body.extend(f"- {name}" for name in names if name)
     body.append("")
     body.append(f"First: {first.get('reason') or ''}")
     return push(
-        f"BROKEN: {len(opened)} pipeline units",
+        f"Broken: {len(opened)} pipeline units",
         "\n".join(body),
         priority=PRIORITY_OPEN,
-        tags=["rotating_light"],
     )
 
 

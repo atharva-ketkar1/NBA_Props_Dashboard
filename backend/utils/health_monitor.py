@@ -219,7 +219,6 @@ if __name__ == "__main__":
             "Test: NBA pipeline health",
             "If this reached your phone, HEALTH_NTFY_TOPIC is wired correctly.",
             priority=alert_push.PRIORITY_RECOVERED,
-            tags=["test_tube"],
         )
         print("sent" if ok else "not sent (check HEALTH_NTFY_TOPIC)")
     if args.evaluate:

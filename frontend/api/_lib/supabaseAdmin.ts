@@ -111,12 +111,26 @@ export function getOptionalEnv(name: string) {
 // health, not of this code.
 const SUPABASE_REQUEST_TIMEOUT_MS = Number(getOptionalEnv('SUPABASE_REQUEST_TIMEOUT_MS')) || 5000;
 
-function fetchWithDeadline(input: RequestInfo | URL, init?: RequestInit) {
+async function fetchWithDeadline(input: RequestInfo | URL, init?: RequestInit) {
   // If a caller ever supplies its own signal it owns the deadline; nothing does today.
   if (init?.signal) {
     return fetch(input, init);
   }
-  return fetch(input, { ...init, signal: AbortSignal.timeout(SUPABASE_REQUEST_TIMEOUT_MS) });
+
+  try {
+    return await fetch(input, { ...init, signal: AbortSignal.timeout(SUPABASE_REQUEST_TIMEOUT_MS) });
+  } catch (error) {
+    // One retry, timeouts only. readCached's fallback Map is per-instance and
+    // empty on a cold Lambda, so a brand-new visitor's first request has no
+    // stale value to degrade to -- a single slow query 500s the whole page
+    // instead of just being slow. A second deadline catches that without
+    // masking a genuinely dead database, which still fails after this retry
+    // burns its own timeout too.
+    if (error instanceof Error && error.name === 'TimeoutError') {
+      return fetch(input, { ...init, signal: AbortSignal.timeout(SUPABASE_REQUEST_TIMEOUT_MS) });
+    }
+    throw error;
+  }
 }
 
 export function getSupabaseAdmin() {
