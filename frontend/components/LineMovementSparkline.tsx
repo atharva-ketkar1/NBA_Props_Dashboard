@@ -211,7 +211,10 @@ export const LineMovementSparkline: React.FC<SparklineProps> = ({ movements, pla
     const fillD = `${pathD} V ${PAD.top + cH} H ${points[0].x.toFixed(1)} Z`;
 
     const hovered = hoveredIdx !== null ? points[hoveredIdx] : null;
-    const hoveredOdds = hovered ? formatOdds(hovered.over) : null;
+    // Synthetic fillers carry the last real snapshot's odds forward for charting
+    // purposes only -- the book was never actually re-quoted at that moment, so
+    // showing that juice on hover would claim knowledge we don't have.
+    const hoveredOdds = hovered && !hovered.synthetic ? formatOdds(hovered.over) : null;
 
     return (
         <div className="flex items-center gap-4 w-full min-w-0">
@@ -316,7 +319,6 @@ export const LineMovementSparkline: React.FC<SparklineProps> = ({ movements, pla
                         </div>
                         <div className="text-fgSubtle">
                             {formatTimestamp(hovered.time)}
-                            {hovered.synthetic && <span className="opacity-60"> (unchanged)</span>}
                         </div>
                     </div>
                 )}
