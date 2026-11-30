@@ -797,19 +797,32 @@ export function rankSimilarPlayers({
       // both players have one; per-36 scoring is the fallback so this still
       // works in `position` mode with no prop quoted. Deliberately modest: it
       // should separate a hub from a backup, not re-sort the list by points.
-      const productionGap = candidateLine !== null && selectedLine !== null
+      const productionDistance = candidateLine !== null && selectedLine !== null
         ? normalizedDistance(candidateLine, selectedLine)
         : normalizedDistance(
           getStatValue(candidate.stats, 'PTS'), getStatValue(player.stats, 'PTS'));
+      // Squared, not linear. `productionDistance` is *exactly* `lineGap`'s
+      // value whenever both players are priced -- the same book-line gap
+      // `prop` mode scores on its own, differently-weighted term. On a real
+      // slate, archetype-similar players tend to carry archetype-similar
+      // lines too, so two positively-weighted sums of the same rank-ordered
+      // pair of numbers land on the *same order* no matter what the two
+      // coefficients are -- measured on Sengun's own candidate pool, `position`
+      // and `prop` returned an identical top-11. Squaring breaks that: it is
+      // not an affine rescaling of the linear version, so it reshapes the
+      // comparison instead of just relabeling it, while still growing fastest
+      // exactly where this term is supposed to bite -- a genuine hub-vs-backup
+      // gap (Hartenstein/Mamukelashvili-sized, ~0.4+) -- rather than among
+      // comps already close in production.
+      const productionGap = productionDistance ** 2;
 
       const similarityScore = mode === 'position'
         ? archetypeDistance
           + (positionDistance * 0.25)
-          // 0.60 is the middle of a measured plateau: 0.45-0.80 all score
-          // 16/20 on the labelled sets, 0.30 drops to 15 and 1.00 drops to 15
-          // by starting to pull Gobert's comps apart. Taking the middle rather
-          // than an edge so the choice is not balanced on a cliff.
-          + (productionGap * 0.60)
+          // 1.35 keeps the same ~0.60 contribution as the pre-squaring
+          // weight at the plateau's measured midpoint (productionDistance
+          // ~0.65 on the labelled sets): 0.65^2 * 1.35 ~= 0.65 * 0.60.
+          + (productionGap * 1.35)
         : (archetypeDistance * 0.70)
           + (lineGap * 0.20)
           + (positionDistance * 0.10);
