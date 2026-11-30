@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { ImageOff } from 'lucide-react';
 
 interface ImageWithFallbackProps extends React.ImgHTMLAttributes<HTMLImageElement> {
@@ -14,14 +14,18 @@ export const ImageWithFallback: React.FC<ImageWithFallbackProps> = ({
     className,
     ...props
 }) => {
-    const [error, setError] = useState(false);
+    const [stage, setStage] = useState<'primary' | 'fallback' | 'error'>('primary');
 
-    if (error) {
+    // Re-arm on every src change so one player's missing headshot doesn't
+    // permanently stick the fallback for every player shown after it —
+    // callers reuse the same element across selections without a `key`.
+    useEffect(() => {
+        setStage('primary');
+    }, [src]);
+
+    if (stage === 'error' || (stage === 'fallback' && !fallbackSrc)) {
         if (fallbackComponent) {
             return <>{fallbackComponent}</>;
-        }
-        if (fallbackSrc) {
-            return <img src={fallbackSrc} alt={alt} className={className} {...props} />;
         }
         return (
             <div className={`flex items-center justify-center bg-bgElevation1 text-gray-500 ${className}`}>
@@ -30,12 +34,24 @@ export const ImageWithFallback: React.FC<ImageWithFallbackProps> = ({
         );
     }
 
+    if (stage === 'fallback' && fallbackSrc) {
+        return (
+            <img
+                src={fallbackSrc}
+                alt={alt}
+                className={className}
+                onError={() => setStage('error')}
+                {...props}
+            />
+        );
+    }
+
     return (
         <img
             src={src}
             alt={alt}
             className={className}
-            onError={() => setError(true)}
+            onError={() => setStage('fallback')}
             {...props}
         />
     );
