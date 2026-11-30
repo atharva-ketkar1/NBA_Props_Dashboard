@@ -523,6 +523,39 @@ export const BarChart: React.FC<BarChartProps> = ({ player, activeTab, activeSpo
         };
     }, [chartPlayer, statKey, activeSportsbook, activeTeammateFilter, scheduleData, overlayDefinition, chartMode, isFiltersOpen, historicalGameCount, activeSeason, isMobile, baseStat]);
 
+    // Dynamic Scale: Calculate max value to ensure bars don't clip the top.
+    // Computed here (ahead of the early returns below) so the drag-value useEffect
+    // that depends on it can be called unconditionally on every render -- hooks
+    // can't live after a conditional return, or the hook count changes between
+    // renders and React throws "Rendered fewer hooks than expected" (#310).
+    const maxScore = Math.max(...chartData.map(d => Number(d.score || 0)), lineValue + 5, 10);
+
+    // Calculate live line value based on drag position
+    useEffect(() => {
+        if (isDragging && dragY !== null) {
+            const availableHeight = 250;
+            // Reverse math from getY. VIEWBOX_HEIGHT is inlined as 400 (not the
+            // `const` declared further below) because this effect is registered
+            // ahead of that declaration -- on a render that returns the loading
+            // skeleton early, that binding is never initialized for this closure.
+            // y = 400 - 120 - ((val / maxScore) * availableHeight)
+            // y - 400 + 120 = - ((val / maxScore) * availableHeight)
+            // (400 - 120 - y) = (val / maxScore) * availableHeight
+            // val = ((400 - 120 - y) / availableHeight) * maxScore
+            const val = ((400 - 120 - dragY) / availableHeight) * maxScore;
+
+            // Snap to nearest 0.5 step to make it feel like a prop line
+            const snappedVal = Math.round(val * 2) / 2;
+            const finalVal = Math.max(0, Math.min(snappedVal, maxScore));
+            setCurrentValue(finalVal);
+            if (onCustomLineChange) onCustomLineChange(finalVal);
+        } else if (!isDragging && customLine === null) {
+            setCurrentValue(lineValue);
+        } else if (!isDragging && customLine !== null && customLine !== undefined) {
+            setCurrentValue(customLine);
+        }
+    }, [dragY, isDragging, maxScore, lineValue, onCustomLineChange, customLine]);
+
     if (!player) return null;
 
     // First-ever selection of a player whose detail hasn't arrived yet: there's no
@@ -572,8 +605,6 @@ export const BarChart: React.FC<BarChartProps> = ({ player, activeTab, activeSpo
     // Dynamic Bar Width
     const barWidth = Math.min(spacing * (isMobile ? 1.0 : 0.85), isMobile ? 40 : 32);
 
-    // Dynamic Scale: Calculate max value to ensure bars don't clip the top
-    const maxScore = Math.max(...chartData.map(d => Number(d.score || 0)), lineValue + 5, 10);
     const secondaryValues = chartData
         .map((game) => game.secondaryValue)
         .filter((value): value is number => value !== null && value !== undefined && Number.isFinite(Number(value)))
@@ -628,29 +659,6 @@ export const BarChart: React.FC<BarChartProps> = ({ player, activeTab, activeSpo
     };
 
     const propLineY = getY(customLine !== undefined && customLine !== null ? customLine : lineValue);
-
-    // Calculate live line value based on drag position
-    useEffect(() => {
-        if (isDragging && dragY !== null) {
-            const availableHeight = 250;
-            // Reverse math from getY
-            // y = VIEWBOX_HEIGHT - 120 - ((val / maxScore) * availableHeight)
-            // y - VIEWBOX_HEIGHT + 120 = - ((val / maxScore) * availableHeight)
-            // (VIEWBOX_HEIGHT - 120 - y) = (val / maxScore) * availableHeight
-            // val = ((VIEWBOX_HEIGHT - 120 - y) / availableHeight) * maxScore
-            const val = ((VIEWBOX_HEIGHT - 120 - dragY) / availableHeight) * maxScore;
-
-            // Snap to nearest 0.5 step to make it feel like a prop line
-            const snappedVal = Math.round(val * 2) / 2;
-            const finalVal = Math.max(0, Math.min(snappedVal, maxScore));
-            setCurrentValue(finalVal);
-            if (onCustomLineChange) onCustomLineChange(finalVal);
-        } else if (!isDragging && customLine === null) {
-            setCurrentValue(lineValue);
-        } else if (!isDragging && customLine !== null && customLine !== undefined) {
-            setCurrentValue(customLine);
-        }
-    }, [dragY, isDragging, maxScore, lineValue, onCustomLineChange, customLine]);
 
     const handleMouseMove = (e: React.MouseEvent<SVGSVGElement> | React.TouchEvent<SVGSVGElement>) => {
         if (!isDragging || !svgRef.current) return;
