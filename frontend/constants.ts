@@ -177,8 +177,11 @@ export const ARCHIVE_SEASONS: Record<string, string> = {
   '24/25': '2024-25',
 };
 
-/** Left-to-right order in the filter. 'All' is rendered but not selectable. */
+/** Left-to-right order in the filter. 'All' merges every archive season with the live one. */
 export const SEASON_FILTER_OPTIONS = ['24/25', '25/26', LIVE_SEASON, 'All'];
+
+/** The season label that means "every season combined", not a single one. */
+export const ALL_SEASONS_LABEL = 'All';
 
 export type SeasonLabel = string;
 
@@ -209,7 +212,7 @@ export function liveSeasonKey(): string | null {
 }
 
 export function isSelectableSeason(season: string | null | undefined): boolean {
-  return season === LIVE_SEASON || isArchiveSeason(season);
+  return season === LIVE_SEASON || isArchiveSeason(season) || season === ALL_SEASONS_LABEL;
 }
 
 /** '26/27' -> 2026. Returns null for anything that is not a season label. */

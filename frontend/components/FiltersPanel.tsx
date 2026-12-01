@@ -818,7 +818,6 @@ export const FiltersPanel: React.FC<FiltersPanelProps> = ({
                                 <span className="text-white text-xs font-medium">{gameCount}</span>
                                 <span onClick={() => onGameCountChange(Math.min(player?.game_log?.length || 82, gameCount + 1))} className="text-fgSubtle text-xs cursor-pointer hover:text-white select-none px-1">+</span>
                             </div>
-                            <Lock className="w-4 h-4 text-borderMuted" />
                         </div>
                     </div>
                 </div>

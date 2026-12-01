@@ -26,6 +26,8 @@ import {
 import { MobileViewSwitcher, MobileView } from './components/MobileViewSwitcher';
 import { EdgeBoardPanel } from './components/EdgeBoardPanel';
 import {
+  ALL_SEASONS_LABEL,
+  ARCHIVE_SEASONS,
   LIVE_SEASON,
   SeasonLabel,
   archiveSeasonKey,
@@ -1653,12 +1655,36 @@ function App() {
 
   // 2. Archive fetching when season filter changes
   useEffect(() => {
+    if (!currentPlayer) return;
+    const playerId = currentPlayer.id;
+
+    // 'All' needs every archive season loaded, not just the one activeSeason
+    // would otherwise resolve to -- archiveSeasonKey('All') is null.
+    if (activeSeason === ALL_SEASONS_LABEL) {
+      const missingKeys = Object.values(ARCHIVE_SEASONS).filter(
+        (key) => !archiveGameLogs[`${playerId}:${key}`],
+      );
+      if (!missingKeys.length) return;
+
+      setIsLoadingArchive(true);
+      if (USE_DB) {
+        Promise.all(missingKeys.map((key) => ensureArchiveLoaded(playerId, key)))
+          .catch((error) => {
+            console.error('[api] archive error:', error);
+          })
+          .finally(() => {
+            setIsLoadingArchive(false);
+          });
+      } else {
+        setIsLoadingArchive(false);
+      }
+      return;
+    }
+
     // Any archive season (not just 24/25) whose logs we have not fetched yet.
     const seasonKey = archiveSeasonKey(activeSeason);
-    if (seasonKey && currentPlayer && !archiveGameLogs[`${currentPlayer.id}:${seasonKey}`]) {
+    if (seasonKey && !archiveGameLogs[`${playerId}:${seasonKey}`]) {
       setIsLoadingArchive(true);
-
-      const playerId = currentPlayer.id;
 
       if (USE_DB) {
         ensureArchiveLoaded(playerId, seasonKey)
@@ -1669,7 +1695,7 @@ function App() {
             setIsLoadingArchive(false);
           });
       } else {
-        // Fallback logic could go here if `USE_DB` goes false, 
+        // Fallback logic could go here if `USE_DB` goes false,
         // but since we are exclusively doing DB limits, we'll keep it empty.
         setIsLoadingArchive(false);
       }
@@ -1679,6 +1705,31 @@ function App() {
   const displayPlayer = useMemo(() => {
     if (!currentPlayer) return null;
     const materializedPlayer = materializePlayerForGameDate(currentPlayer, resolvedSelectedGameDate);
+
+    if (activeSeason === ALL_SEASONS_LABEL) {
+      // Same shape as the single-archive-season branch below, just concatenated
+      // across every season: live first (newest), then each archive season in
+      // SEASON_FILTER_OPTIONS order -- each log is already newest-first on its
+      // own, same assumption buildLiveSeasonLog's live+prior concat relies on.
+      const liveTagged = tagGamesWithSeason(
+        (materializedPlayer.game_log ?? []).filter((game: any) => (
+          isGameDateInSeason(game?.GAME_DATE, LIVE_SEASON)
+        )),
+        LIVE_SEASON,
+      );
+      const archiveTagged = Object.entries(ARCHIVE_SEASONS).map(([label, key]) => (
+        tagGamesWithSeason(archiveGameLogs[`${currentPlayer.id}:${key}`] || [], label)
+      ));
+      const mergedLog = [liveTagged, ...archiveTagged].flat();
+
+      return {
+        ...materializedPlayer,
+        game_log: mergedLog,
+        // Averages must come from the games on screen, not the live row alone.
+        stats: buildArchiveSeasonStats(materializedPlayer.stats, mergedLog),
+      } as Player;
+    }
+
     const seasonKey = archiveSeasonKey(activeSeason);
     if (seasonKey) {
       const archiveLog = archiveGameLogs[`${currentPlayer.id}:${seasonKey}`] || [];

@@ -353,6 +353,34 @@ def safe_prop_number(value, *, default=None, as_int=False):
 # book is present when DK didn't post that market.
 CLOSING_MARKETS_BOOK_ID = '15'
 
+# PostgREST caps a single response at the project's configured row limit --
+# measured at 5000 here -- with no error when a response is truncated, so an
+# unpaginated `.execute()` on a table past that size silently returns an
+# arbitrary subset rather than failing loudly. historical_player_props crossed
+# that line this season (16k+ PTS rows), which is what made CL Pts read as
+# "missing" for most players even though every one of their closing lines was
+# actually in the table -- the query just never reached them. 1000 stays well
+# under the cap regardless of how a given project has it configured.
+_SUPABASE_PAGE_SIZE = 1000
+
+
+def _fetch_all_rows(build_query) -> list:
+    """Collect every row from a Supabase query, paging past PGRST's row cap.
+
+    `build_query` is called fresh each page (rather than reusing one query
+    object across `.range()` calls) because chaining `.range()` onto an
+    already-executed postgrest builder is not guaranteed to behave like a new
+    request.
+    """
+    rows: list = []
+    start = 0
+    while True:
+        page = (build_query().range(start, start + _SUPABASE_PAGE_SIZE - 1).execute().data or [])
+        rows.extend(page)
+        if len(page) < _SUPABASE_PAGE_SIZE:
+            return rows
+        start += _SUPABASE_PAGE_SIZE
+
 
 def _load_closing_game_markets() -> dict:
     """game_id -> {'markets', 'home_team_tricode', 'away_team_tricode'} from the
@@ -365,12 +393,10 @@ def _load_closing_game_markets() -> dict:
     try:
         from utils.supabase_client import get_supabase_client
         sb = get_supabase_client()
-        resp = (
+        rows = _fetch_all_rows(lambda: (
             sb.table('game_markets_closing')
             .select('game_id,markets,home_team_tricode,away_team_tricode')
-            .execute()
-        )
-        rows = resp.data or []
+        ))
     except Exception as e:
         logger.warning("Could not load game_markets_closing for CL Spread/Total overlay: %s", e)
         return {}
@@ -385,14 +411,12 @@ def _load_closing_pts_lines() -> dict:
     try:
         from utils.supabase_client import get_supabase_client
         sb = get_supabase_client()
-        resp = (
+        rows = _fetch_all_rows(lambda: (
             sb.table('historical_player_props')
             .select('player_id,game_date,sportsbook,line')
             .eq('stat_type', 'PTS')
             .eq('is_closing_line', True)
-            .execute()
-        )
-        rows = resp.data or []
+        ))
     except Exception as e:
         logger.warning("Could not load historical_player_props for CL Pts overlay: %s", e)
         return {}
