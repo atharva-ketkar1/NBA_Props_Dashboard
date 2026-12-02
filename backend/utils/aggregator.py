@@ -179,6 +179,15 @@ def upsert_players_to_db(master_data: dict):
         logger.warning("Supabase client unavailable, skipping DB upsert: %s", e)
         return
 
+    def _as_smallint(value):
+        # `players.height_inches`/`weight_lbs` are smallint, but `_opt_number`
+        # hands back a native float (e.g. 81.0). PostgREST binds upsert params
+        # in text format, and smallint's input parser rejects any text with a
+        # decimal point -- '81.0'::smallint fails even though the numeric
+        # literal 81.0::smallint would round fine -- so a float here fails the
+        # whole row, not just this column.
+        return None if value is None else int(round(value))
+
     rows = []
     for data in master_data.values():  # .values() — master_data is keyed by player_id
         rows.append({
@@ -186,8 +195,8 @@ def upsert_players_to_db(master_data: dict):
             'name':                        data['name'],
             'team':                        data['team'],
             'position':                    data.get('position'),
-            'height_inches':               data.get('height_inches'),
-            'weight_lbs':                  data.get('weight_lbs'),
+            'height_inches':               _as_smallint(data.get('height_inches')),
+            'weight_lbs':                  _as_smallint(data.get('weight_lbs')),
             'opponents_played':            data.get('opponents_played') or [],
             'stats':                       _safe_json(data.get('stats', {})),
             'game_log':                    _safe_json(data.get('game_log', [])),
@@ -396,6 +405,7 @@ def _load_closing_game_markets() -> dict:
         rows = _fetch_all_rows(lambda: (
             sb.table('game_markets_closing')
             .select('game_id,markets,home_team_tricode,away_team_tricode')
+            .order('game_id')
         ))
     except Exception as e:
         logger.warning("Could not load game_markets_closing for CL Spread/Total overlay: %s", e)
@@ -416,6 +426,9 @@ def _load_closing_pts_lines() -> dict:
             .select('player_id,game_date,sportsbook,line')
             .eq('stat_type', 'PTS')
             .eq('is_closing_line', True)
+            .order('player_id')
+            .order('game_date')
+            .order('sportsbook')
         ))
     except Exception as e:
         logger.warning("Could not load historical_player_props for CL Pts overlay: %s", e)
