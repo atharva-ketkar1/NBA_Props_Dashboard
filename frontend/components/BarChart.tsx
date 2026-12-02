@@ -1006,6 +1006,23 @@ export const BarChart: React.FC<BarChartProps> = ({ player, activeTab, activeSpo
                 {/* Secondary Line Chart Path Overlay */}
                 {hasSecondaryOverlay && (
                     <g>
+                        {/* Average/median comparison baseline -- the only place the
+                            Average/Median toggle in Base Status previously had any
+                            effect was a small text legend; this is the visual readout,
+                            so switching modes actually moves something on the chart. */}
+                        {comparisonAvgSecondary !== null && Number.isFinite(comparisonAvgSecondary) && (
+                            <motion.line
+                                initial={false}
+                                animate={{ y1: getSecondaryY(comparisonAvgSecondary), y2: getSecondaryY(comparisonAvgSecondary) }}
+                                transition={{ duration: 0.3, ease: "easeInOut" }}
+                                x1="58"
+                                x2="100%"
+                                stroke={colors.blue700}
+                                strokeWidth="1.5"
+                                strokeDasharray="4 4"
+                                strokeOpacity="0.7"
+                            />
+                        )}
                         <path
                             d={historicalSecondaryPoints.map((point, index) => (
                                 `${index === 0 ? 'M' : 'L'} ${point.x} ${point.y}`
