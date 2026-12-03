@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { ChevronDown, Lock, X } from 'lucide-react';
-import { CalibrationBin, PickLedgerRow, QuantileBucket, TrackRecordSummary } from '../types';
+import { CalibrationBin, PickLedgerRow, QuantileBucket, SampleReadiness, TrackRecordSummary } from '../types';
 import { fetchTrackRecord, requestOperatorAccess } from '../utils/dashboardApi';
 
 interface TrackRecordPanelProps {
@@ -111,9 +111,14 @@ function WilsonBar({
   );
 }
 
-function QuantileSection({ buckets }: { buckets: QuantileBucket[] }) {
+function QuantileSection({ buckets, readiness }: { buckets: QuantileBucket[]; readiness: SampleReadiness }) {
   if (!buckets.length) {
-    return <EmptyNote>Not enough scored picks yet to break out by edge_score quantile.</EmptyNote>;
+    return (
+      <EmptyNote>
+        {readiness.sampleSize} scored pick{readiness.sampleSize === 1 ? '' : 's'} so far -- need at least{' '}
+        {readiness.minimumSampleSize} to split into quantiles without most buckets sitting on 0-1 picks.
+      </EmptyNote>
+    );
   }
 
   return (
@@ -137,9 +142,16 @@ function QuantileSection({ buckets }: { buckets: QuantileBucket[] }) {
   );
 }
 
-function CalibrationSection({ bins }: { bins: CalibrationBin[] }) {
+function CalibrationSection({ bins, readiness }: { bins: CalibrationBin[]; readiness: SampleReadiness }) {
   if (!bins.length) {
-    return <EmptyNote>No decided picks carry a model probability yet.</EmptyNote>;
+    return readiness.sampleSize === 0 ? (
+      <EmptyNote>No decided picks carry a model probability yet.</EmptyNote>
+    ) : (
+      <EmptyNote>
+        {readiness.sampleSize} decided pick{readiness.sampleSize === 1 ? '' : 's'} with model_prob_pick so far --
+        need at least {readiness.minimumSampleSize} to split into deciles without most bins sitting on 0-1 picks.
+      </EmptyNote>
+    );
   }
 
   const totalSample = bins.reduce((sum, bin) => sum + bin.sampleSize, 0);
@@ -457,11 +469,11 @@ export const TrackRecordPanel: React.FC<TrackRecordPanelProps> = ({ isOpen, onCl
                     </SectionCard>
 
                     <SectionCard title="Ordering check — by edge_score quantile">
-                      <QuantileSection buckets={summary.quantileBuckets} />
+                      <QuantileSection buckets={summary.quantileBuckets} readiness={summary.quantileReadiness} />
                     </SectionCard>
 
                     <SectionCard title="Calibration — model_prob_pick decile vs. realized">
-                      <CalibrationSection bins={summary.calibration} />
+                      <CalibrationSection bins={summary.calibration} readiness={summary.calibrationReadiness} />
                     </SectionCard>
 
                     <SectionCard title="Recent graded picks">

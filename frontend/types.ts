@@ -407,6 +407,7 @@ export type {
   PriceClvSummary,
   QuantileBucket,
   RecordSummary,
+  SampleReadiness,
   TrackRecordFilters,
   TrackRecordSummary,
   WilsonInterval,
