@@ -203,13 +203,15 @@ Tags: **[S]** small (< 1h) · **[M]** medium (a few hours) · **[L]** large (a d
   (131 lines, jupyter/matplotlib/ipykernel) and is what the README tells you to install. Promote
   `requirements-vm.txt` to the runtime set; move notebook deps to `requirements-dev.txt`.
 
-- [ ] **[S] Reconcile the docs with reality.**
-  - [ ] `docs/progress/automation_guide.md` documents 3 priorities; there are 5 plus a
-        game-status refresh.
-  - [ ] `PROJECT_AUDIT_ROADMAP.md` gap 6 is fixed — `run_pipeline.py:221` does write
-        `today_schedule.json`.
-  - [ ] `README.md` links `docs/deployment/` and a root `vercel.json`; both are gitignored and
-        absent from the repo (the real one is `frontend/vercel.json`).
+- [x] **[S] Reconcile the docs with reality.** **Resolved 2026-12-02** by deleting the
+  stale docs rather than patching them: `docs/progress/automation_guide.md`,
+  `docs/progress/GCP_DEPLOYMENT.md`, `docs/progress/prop_model_optimization.md`,
+  `docs/progress/status.md`, `docs/audit/PROJECT_AUDIT_ROADMAP.md`,
+  `docs/audit/daily_execution_audit.md`, `docs/onboarding/catch_up_guide.md`, and
+  `docs/prompts/` all predated the Oracle VM migration, Signal Score, and health-ledger
+  alerting and were superseded by this CLAUDE.md. README's `docs/deployment/` dead link
+  is also fixed — it now points at `CLAUDE.md`, this checklist, `alerting_setup.md`, and
+  the generated `CODEMAPS/`.
 
 - [ ] **[S] Clear the dead weight on disk.** `backend_old/`, `frontend_old/`,
   `Propsmadness-Mock-UI/`, `.pycache/`, `catboost_info/`, and 13MB of

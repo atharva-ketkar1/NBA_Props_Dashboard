@@ -334,18 +334,14 @@ frontend/
   components/     Dashboard UI and visual analysis surfaces
   utils/          Environment and Supabase client helpers
 docs/
-  onboarding/     Fast orientation docs
-  audit/          Current implementation audit and roadmap
-  deployment/     Deployment and hosting notes
+  CODEMAPS/       Generated architecture/data/dependency codemaps
+  audit/          Living improvement checklist
+  alerting_setup.md   Phone/push alerting one-time setup
 ```
-
-## Current Reality
-
-The core ETL and visualization pipeline is real and working. A few UI surfaces still have fallback-driven or coverage-limited states, especially the missing-data fallbacks in the analysis cards and the archive-season or missing-book constraints in Similar Players. Those gaps are documented in [`docs/audit/PROJECT_AUDIT_ROADMAP.md`](/Users/atharvaketkar/Desktop/NBA_Dashboard/docs/audit/PROJECT_AUDIT_ROADMAP.md).
 
 ## Documentation
 
-- [`LLM_CONTEXT.md`](/Users/atharvaketkar/Desktop/NBA_Dashboard/LLM_CONTEXT.md)
-- [`docs/onboarding/catch_up_guide.md`](/Users/atharvaketkar/Desktop/NBA_Dashboard/docs/onboarding/catch_up_guide.md)
-- [`docs/audit/PROJECT_AUDIT_ROADMAP.md`](/Users/atharvaketkar/Desktop/NBA_Dashboard/docs/audit/PROJECT_AUDIT_ROADMAP.md)
-- [`docs/deployment/supabase_vercel_migration.md`](/Users/atharvaketkar/Desktop/NBA_Dashboard/docs/deployment/supabase_vercel_migration.md)
+- [`CLAUDE.md`](/Users/atharvaketkar/Desktop/NBA_Dashboard/CLAUDE.md) — primary architecture and commands reference
+- [`docs/audit/IMPROVEMENT_CHECKLIST.md`](/Users/atharvaketkar/Desktop/NBA_Dashboard/docs/audit/IMPROVEMENT_CHECKLIST.md)
+- [`docs/alerting_setup.md`](/Users/atharvaketkar/Desktop/NBA_Dashboard/docs/alerting_setup.md)
+- [`docs/CODEMAPS/INDEX.md`](/Users/atharvaketkar/Desktop/NBA_Dashboard/docs/CODEMAPS/INDEX.md)
