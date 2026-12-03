@@ -6,53 +6,14 @@ import { colors } from '../utils/propsmadness_colors';
 import { describePanelGap, PanelNoData, PanelSeasonSelect } from './PanelSeason';
 import { hasEnoughPanelGames, LIVE_SEASON } from '../constants';
 import type { SeasonSplitsResponse } from '../utils/dashboardApi';
+import { makeZoneColorScale, processZoneData } from '../utils/zoneColors';
 
-function getZoneColor(percentageString: string) {
-  const pct = parseInt(percentageString.replace('%', '')) || 0;
-  if (pct >= 50) return colors.courtGreen;
-  if (pct >= 40) return colors.courtLightGreen;
-  if (pct > 15) return colors.courtYellow;
-  if (pct >= 5) return colors.courtOrange;
-  return colors.courtRed;
-}
-
-function getOppZoneColor(rankStr: string | number) {
-  const rank = typeof rankStr === 'string' ? parseInt(rankStr) : rankStr;
-
-  if (!rank || rank < 1 || rank > 30) return colors.neutral1; // Fallback for missing/bad data
-
-  // PropsMadness 5-Tier Scale (1-30) / Bell Curve
-  if (rank <= 6) return colors.courtRed;         // Red (Very Tough)
-  if (rank <= 10) return colors.courtOrange;     // Orange (Tough)
-  if (rank <= 20) return colors.courtYellow;     // Yellow (Neutral Noise)
-  if (rank <= 24) return colors.courtLightGreen; // Light Green (Favorable)
-  return colors.courtGreen;                      // Green (Highly Favorable)
-}
-
-function processZoneData(zoneData: any, isOppData: boolean = false) {
-  if (!zoneData) {
-    return {
-      left_corner: { percentage: '0%', makes: '0', rank: '30', color: '#121212' },
-      right_corner: { percentage: '0%', makes: '0', rank: '30', color: '#121212' },
-      restricted_area: { percentage: '0%', makes: '0', rank: '30', color: '#121212' },
-      paint: { percentage: '0%', makes: '0', rank: '30', color: '#121212' },
-      mid_range: { percentage: '0%', makes: '0', rank: '30', color: '#121212' },
-      top_key: { percentage: '0%', makes: '0', rank: '30', color: '#121212' }
-    };
-  }
-
-  const result: any = {};
-  for (const key of ['left_corner', 'right_corner', 'restricted_area', 'paint', 'mid_range', 'top_key']) {
-    const raw = zoneData[key] || { percentage: '0%', makes: '0', rank: '30' };
-    result[key] = {
-      percentage: raw.percentage,
-      makes: raw.makes,
-      rank: raw.rank || '30',
-      color: isOppData ? getOppZoneColor(raw.rank || '30') : getZoneColor(raw.percentage)
-    };
-  }
-  return result;
-}
+const getZoneColor = makeZoneColorScale([
+  { min: 50, color: colors.courtGreen },
+  { min: 40, color: colors.courtLightGreen },
+  { min: 15, color: colors.courtYellow, strict: true },
+  { min: 5, color: colors.courtOrange },
+], colors.courtRed);
 
 function getVsZoneColor(pPctStr: string, pMakesStr: string, oRankStr: string | number) {
   const pPct = parseInt(pPctStr.replace('%', '')) || 0;
@@ -208,8 +169,8 @@ export const AssistZones = ({
     seasonHasNoRecord: !isLiveSeason && splits?.hasData === false,
   });
 
-  const playerView = processZoneData(rawZones);
-  const oppView = processZoneData(oppZones, true);
+  const playerView = processZoneData(rawZones, getZoneColor);
+  const oppView = processZoneData(oppZones, getZoneColor, true);
   const vsView = processVsZoneData(rawZones, oppZones);
 
   return (
