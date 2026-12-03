@@ -11,7 +11,6 @@ from zoneinfo import ZoneInfo
 import sys
 import time
 import concurrent.futures
-import pandas as pd
 
 sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 sys.path.append(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'scrapers'))
@@ -382,6 +381,14 @@ def scrape_and_shape_odds(is_closing=False, allowed_game_ids=None):
                 players_dict[pid]["game_id"] = schedule_game.get("game_id")
             if not players_dict[pid].get("game_date"):
                 players_dict[pid]["game_date"] = row_game_date
+            # Sticky True: a later FanDuel row for this player can be the one
+            # that actually reports the game as live. Once any row says the
+            # game is in play, Gate 2 (snapshot_manager.py) must keep treating
+            # it that way for the rest of the run, or an earlier, incorrectly
+            # not-in-play row would let a live price slip through as a
+            # "closing" line.
+            if row.get("inPlay", False):
+                players_dict[pid]["fanduel_inPlay"] = True
 
         if prop not in players_dict[pid]["props"]:
             players_dict[pid]["props"][prop] = {}

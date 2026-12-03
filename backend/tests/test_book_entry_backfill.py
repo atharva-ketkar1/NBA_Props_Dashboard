@@ -31,7 +31,7 @@ def _schedule_game(game_id, game_date, home, away, hour=19):
     }
 
 
-def _row(player, team, game_date, line, *, prop="PTS", game=""):
+def _row(player, team, game_date, line, *, prop="PTS", game="", in_play=False):
     return {
         "player": player,
         "team": team,
@@ -41,7 +41,7 @@ def _row(player, team, game_date, line, *, prop="PTS", game=""):
         "under_odds": -110,
         "game": game,
         "game_date": game_date,
-        "inPlay": False,
+        "inPlay": in_play,
     }
 
 
@@ -147,6 +147,34 @@ class EntryBackfillAcrossBooksTests(unittest.TestCase):
         self.assertEqual(entry["team"], "PHX")
         self.assertEqual(entry["game_id"], "g_phx")
         self.assertEqual(entry["game_date"], D0)
+
+    def test_fanduel_inplay_goes_sticky_true_from_a_later_row(self):
+        """fanduel_inPlay must not stay stuck at the first row's value.
+
+        snapshot_manager.py's Gate 2 reads this flag to decide whether a
+        closing-line capture is actually a live price in disguise
+        (skip_reason="gate_2_inplay_detected_fd"). The entry is opened by
+        row one with inPlay=False (the game hasn't gone live yet); row two,
+        for a different prop on the same player, arrives after the game has
+        gone live and reports inPlay=True. That True must win and stick --
+        an entry stuck at False would let Gate 2 wrongly treat a live price
+        as a trustworthy closing line.
+        """
+        rows = [
+            _row("Devin Booker", "PHX", D0, 25.5, prop="PTS", in_play=False),
+            _row("Devin Booker", "PHX", D0, 6.5, prop="AST", in_play=True),
+        ]
+        entry = self._shape(fd_rows=rows)[self.key]
+        self.assertTrue(entry["fanduel_inPlay"])
+
+    def test_fanduel_inplay_stays_false_when_no_row_reports_live(self):
+        """The control: nothing should flip inPlay True on its own."""
+        rows = [
+            _row("Devin Booker", "PHX", D0, 25.5, prop="PTS", in_play=False),
+            _row("Devin Booker", "PHX", D0, 6.5, prop="AST", in_play=False),
+        ]
+        entry = self._shape(fd_rows=rows)[self.key]
+        self.assertFalse(entry["fanduel_inPlay"])
 
 
 if __name__ == "__main__":
