@@ -42,20 +42,12 @@ CACHE_TTL_SECONDS = int(os.environ.get("PLAYER_INDEX_TTL_SECONDS", str(24 * 3600
 _ENDPOINT = "https://stats.nba.com/stats/commonallplayers"
 
 
-def _fetch_roster(season):
-    """Pull the full current-season roster through the Cloudflare Worker.
-
-    stats.nba.com does not answer datacenter IPs directly, so this must use
-    proxied_get_json. Imported lazily to keep this module importable in contexts
-    that never hit the network.
+def _parse_commonallplayers_payload(payload):
+    """Shared row-parsing for commonallplayers, used by both the live-season
+    roster fetch and the all-time history fetch below -- the two differ only
+    in which `Season`/`IsOnlyCurrentSeason` params they request, not in how
+    the response is shaped.
     """
-    from utils.http_client import proxied_get_json
-
-    payload = proxied_get_json(
-        _ENDPOINT,
-        params={"LeagueID": "00", "Season": season, "IsOnlyCurrentSeason": "1"},
-        label="player-index",
-    )
     result_sets = payload.get("resultSets") or []
     if not result_sets:
         raise ValueError("commonallplayers returned no resultSets")
@@ -84,6 +76,23 @@ def _fetch_roster(season):
             "TEAM_ABBREVIATION": team or "UNK",
         })
     return records
+
+
+def _fetch_roster(season):
+    """Pull the full current-season roster through the Cloudflare Worker.
+
+    stats.nba.com does not answer datacenter IPs directly, so this must use
+    proxied_get_json. Imported lazily to keep this module importable in contexts
+    that never hit the network.
+    """
+    from utils.http_client import proxied_get_json
+
+    payload = proxied_get_json(
+        _ENDPOINT,
+        params={"LeagueID": "00", "Season": season, "IsOnlyCurrentSeason": "1"},
+        label="player-index",
+    )
+    return _parse_commonallplayers_payload(payload)
 
 
 def _read_cache(cache_path):
@@ -242,29 +251,7 @@ def get_full_player_history(cache_path=None, force_refresh=False):
             params={"LeagueID": "00", "Season": "2024-25", "IsOnlyCurrentSeason": "0"},
             label="player-index-all-time",
         )
-        result_sets = payload.get("resultSets") or []
-        if not result_sets:
-            raise ValueError("commonallplayers returned no resultSets")
-        headers = result_sets[0]["headers"]
-        rows = result_sets[0]["rowSet"]
-        col = {name: i for i, name in enumerate(headers)}
-        required = ("PERSON_ID", "DISPLAY_FIRST_LAST", "TEAM_ABBREVIATION")
-        missing = [c for c in required if c not in col]
-        if missing:
-            raise ValueError(f"commonallplayers missing columns: {missing}")
-
-        records = []
-        for row in rows:
-            pid = row[col["PERSON_ID"]]
-            name = str(row[col["DISPLAY_FIRST_LAST"]] or "").strip()
-            team = str(row[col["TEAM_ABBREVIATION"]] or "").strip().upper()
-            if not pid or not name:
-                continue
-            records.append({
-                "PLAYER_ID": int(pid),
-                "PLAYER_NAME": name,
-                "TEAM_ABBREVIATION": team or "UNK",
-            })
+        records = _parse_commonallplayers_payload(payload)
 
         if records:
             _write_cache(cache_path, _ALL_TIME_SEASON_KEY, records)
