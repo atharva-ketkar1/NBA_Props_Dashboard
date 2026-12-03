@@ -6,7 +6,7 @@ import {
   buildFutureDates,
   getDashboardDate,
   getFastRefreshDates,
-} from './dashboardDate.js';
+} from '../../utils/dashboardDate.js';
 import {
   PRIOR_SEASON_MIN_GAMES,
   liveSeasonKey,

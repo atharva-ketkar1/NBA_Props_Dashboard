@@ -21,7 +21,7 @@ function getEtParts(referenceDate: Date = new Date()) {
   };
 }
 
-function shiftIsoDate(isoDate: string, days: number) {
+export function shiftIsoDate(isoDate: string, days: number) {
   const [year, month, day] = isoDate.split('-').map(Number);
   const shifted = new Date(Date.UTC(year, month - 1, day));
   shifted.setUTCDate(shifted.getUTCDate() + days);
@@ -45,4 +45,19 @@ export function getDashboardDate(referenceDate: Date = new Date()) {
 export function getDashboardScheduleDates(referenceDate: Date = new Date()) {
   const dashboardDate = getDashboardDate(referenceDate);
   return [dashboardDate, shiftIsoDate(dashboardDate, 1)] as const;
+}
+
+export function buildFutureDates(startDate: string, days: number) {
+  return Array.from({ length: days }, (_, index) => shiftIsoDate(startDate, index));
+}
+
+export function getFastRefreshDates(selectedDate?: string | null) {
+  const [today, tomorrow] = getDashboardScheduleDates();
+  const dates = new Set<string>([today, tomorrow].filter(Boolean));
+
+  if (selectedDate) {
+    dates.add(selectedDate);
+  }
+
+  return Array.from(dates);
 }
