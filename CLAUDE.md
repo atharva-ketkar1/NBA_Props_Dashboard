@@ -11,6 +11,7 @@ source .venv/bin/activate          # from the repo root; .venv lives there, not 
 cd backend
 python run_pipeline.py             # full daily refresh: scrapers -> aggregate -> Supabase -> Signal Score
 python cron_jobs/master_cron.py --dry-run   # show what the scheduler would do without scraping
+ruff check .                                # lint; narrow rule set only, see backend/ruff.toml
 ```
 
 Tests are `unittest` classes run under pytest, and each file inserts `backend/` on
@@ -24,7 +25,7 @@ python3 -m pytest tests/test_prior_season_blend.py -q -k combo_stat_sums_only_pr
 ```
 
 There is no `pytest.ini`/`pyproject.toml`. `backend/conftest.py` puts `backend/` on
-`sys.path`, so a new test file no longer needs the four-line preamble the existing 39
+`sys.path`, so a new test file no longer needs the four-line preamble the existing 46
 carry (those stay; they are harmless).
 
 `conftest.py` also holds an **autouse** fixture that every test gets whether it asks or
@@ -52,6 +53,7 @@ npm run dev        # NOTE: predev runs backend/scripts/pull_vm_data.sh, which rs
                    # Use `npx vite` to skip the sync and run on existing local data.
 npm run build
 npx tsc --noEmit   # typechecks both the app and frontend/api/; run before any push
+npm run lint       # eslint; rules-of-hooks only, see frontend/eslint.config.js for why
 python3 scripts/verify_design_tokens.py   # diffs Tailwind tokens against propsmadness.com; exits non-zero on drift
 npx vite-node scripts/verify_similar_players.ts   # comp-ranking recall vs hand-labelled sets; exits non-zero on regression
 python3 scripts/build_comps_fixture.py            # rebuild the committed pool that check falls back to in CI
@@ -118,6 +120,12 @@ today each game log is, and whether
 `prop_modeling/generated/regression_training_dataset.csv` predates them. A stale dataset
 is the single most common cause of a surprising model result.
 
+`pull_vm_data.sh` additionally shells out to `scripts/push_current_data.py` (if `gh` is
+installed), which zips `backend/data/current/` and uploads it to a private GitHub Release
+archive repo as a season-scoped, `--clobber`-overwritten asset — a second, off-machine
+backup of *today's* data distinct from the VM rsync and from `snapshot.py`'s dated
+cold-archive releases. Failure there is swallowed with a warning, not fatal.
+
 ## Architecture
 
 ### Pipeline (extract → transform → load → score)
@@ -146,7 +154,7 @@ places, and a change to scoring affects all of them:
 - `cron_jobs/cron_line_movement.py` — after each intraday odds snapshot
 - `cron_jobs/cron_closing_lines.py` — after the pre-tip capture (`"pre_game"`)
 
-`edge_score.py` is ~7,000 lines and holds scoring, Discord formatting, webhook rate-limit
+`edge_score.py` is ~9,000 lines and holds scoring, Discord formatting, webhook rate-limit
 handling, dedup state, and tracker grading in one module. **It posts to Discord as a side
 effect of scoring.** Before running a refresh locally, set the `EDGE_SCORE_DISCORD_*`
 webhook vars to the **empty string** or you will alert the live channel.
@@ -223,7 +231,7 @@ the injury report page on 2026-11-20, `master_cron` spent its four daily retries
 then logged `"Skipping NBA injury report after repeated failures"` on every tick for
 three days. Nothing read it.
 
-Three modules, deliberately separate — `edge_score.py` is 7,000 lines because scoring,
+Three modules, deliberately separate — `edge_score.py` is ~9,000 lines because scoring,
 Discord formatting and dedup all landed in one file:
 
 - `health_ledger.py` — accounting and the promotion rule. Sends nothing.
@@ -311,6 +319,14 @@ move is narrow append-only rows, not a smaller window.
 `pre_game` captures are stored whole. They are the authoritative pre-tip read for the games in
 that window, and keeping them guarantees a prop still quoted at tip has a point there, so a line
 that never moved all day draws as a flat series instead of a lone dot. Costs ~6% more jsonb.
+
+### Pick ledger and track record
+
+`utils/pick_ledger.py` is the durable record of every pick `edge_score.py` has logged, with
+price-based CLV computed against the closing line and read by a frontend operator
+track-record panel. `scripts/backfill_pick_ledger.py` rebuilds it from archived snapshots;
+its migration is `supabase/migrations/20261202_pick_ledger.sql`. Same tolerate-missing-table
+contract as `cron_state`/`pipeline_health`.
 
 ### Two delivery modes
 

@@ -17,3 +17,14 @@ rsync -az --delete -e ssh "$HOST:~/$REMOTE_DIR/backend/data/current/" "$LOCAL_DA
 rsync -az --delete -e ssh "$HOST:~/$REMOTE_DIR/backend/data/archive/" "$LOCAL_DATA/archive/"
 
 echo "Done. Local data synced from the VM."
+
+# Mirror current/ to the private archive repo so it has an off-machine copy too.
+# This only touches the fixed "current-data" release (overwritten in place on
+# every run) -- it never creates a new release or touches the dated cold-archive
+# snapshots (season-2025-26, snapshot-*) that backend/scripts/snapshot.py owns.
+if command -v gh >/dev/null 2>&1; then
+    echo "Pushing current/ to the private archive repo..."
+    python3 "$SCRIPT_DIR/push_current_data.py" || echo "Warning: push to archive repo failed, continuing."
+else
+    echo "gh CLI not found; skipping push to archive repo."
+fi

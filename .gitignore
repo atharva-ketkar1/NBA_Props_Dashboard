@@ -88,3 +88,6 @@ vm_logs/
 .claude
 .agents
 .reports/
+
+.claude/settings.local.json
+CLAUDE.local.md
