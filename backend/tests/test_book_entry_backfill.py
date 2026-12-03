@@ -136,14 +136,12 @@ class EntryBackfillAcrossBooksTests(unittest.TestCase):
         self.assertIn("AST", entry["props"], "the second row must reach the entry")
         self.assertEqual(entry["props"]["AST"]["fanduel"]["line"], 6.5)
 
-    @unittest.expectedFailure
     def test_fanduel_backfills_game_context_from_a_later_row(self):
         """The asymmetry, stated as the behaviour we want.
 
-        Marked expectedFailure so the suite stays green while the question is
-        open: FanDuel does NOT back-fill today. Deleting this decorator is the
-        one-line change that turns the fix green -- see the sibling
-        DraftKings test, which passes unchanged.
+        FanDuel now back-fills team/game_id/game_date the same way
+        DraftKings does (cron_closing_lines.py:367-376) -- this was
+        previously an expectedFailure pending the fix.
         """
         entry = self._shape(fd_rows=self._teamless_then_teamed())[self.key]
         self.assertEqual(entry["team"], "PHX")

@@ -374,10 +374,18 @@ def scrape_and_shape_odds(is_closing=False, allowed_game_ids=None):
                 "fanduel_inPlay": row.get("inPlay", False),
                 "fanduel_available": True
             }
-        
+        else:
+            players_dict[pid]["fanduel_available"] = True
+            if players_dict[pid]["team"] == "":
+                players_dict[pid]["team"] = canonical_team
+            if not players_dict[pid].get("game_id") and schedule_game:
+                players_dict[pid]["game_id"] = schedule_game.get("game_id")
+            if not players_dict[pid].get("game_date"):
+                players_dict[pid]["game_date"] = row_game_date
+
         if prop not in players_dict[pid]["props"]:
             players_dict[pid]["props"][prop] = {}
-            
+
         players_dict[pid]["props"][prop]["fanduel"] = {
             "line": row.get("line"),
             "over": row.get("over_odds"),
