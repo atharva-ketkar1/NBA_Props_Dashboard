@@ -25,7 +25,7 @@ if str(BACKEND_DIR) not in sys.path:
     sys.path.insert(0, str(BACKEND_DIR))
 
 from utils import snapshot_manager as snapshot_manager_module
-from utils.snapshot_manager import SnapshotManager
+from utils.snapshot_manager import SnapshotManager, get_et_now
 from utils.upsert_market_history import (
     LINE_MOVEMENT_RETENTION_DAYS,
     _prune_line_movement_sync_state,
@@ -64,7 +64,7 @@ class LineMovementArchive(unittest.TestCase):
     def test_snapshot_is_archived_under_its_date(self):
         self.assertTrue(self.manager.write_snapshot("intraday", {"1628369": _player(27.5)}))
 
-        today = date.today().isoformat()
+        today = get_et_now().strftime("%Y-%m-%d")
         archived = self._archive_for(today)
         self.assertEqual(archived["date"], today)
         self.assertEqual(len(archived["snapshots"]), 1)
@@ -79,7 +79,7 @@ class LineMovementArchive(unittest.TestCase):
             bypass_dedupe=True,
         )
 
-        archived = self._archive_for(date.today().isoformat())
+        archived = self._archive_for(get_et_now().strftime("%Y-%m-%d"))
         self.assertEqual(len(archived["snapshots"]), 2)
         lines = [
             snapshot["players"]["1628369"]["props"]["PTS"]["draftkings"]["line"]
@@ -98,12 +98,12 @@ class LineMovementArchive(unittest.TestCase):
             bypass_dedupe=True,
         )
 
-        archived = self._archive_for(date.today().isoformat())
+        archived = self._archive_for(get_et_now().strftime("%Y-%m-%d"))
         self.assertEqual(len(archived["snapshots"]), 1)
 
     def test_archive_survives_the_destructive_roll(self):
         self.manager.write_snapshot("intraday", {"1628369": _player(27.5)})
-        archive_date = date.today().isoformat()
+        archive_date = get_et_now().strftime("%Y-%m-%d")
 
         # Reproduce the roll: the live file is rewritten for a new date with the
         # player filtered out, exactly as _carry_forward_snapshots leaves it.
@@ -133,7 +133,7 @@ class LineMovementArchive(unittest.TestCase):
 
     def test_corrupt_archive_file_is_replaced_not_appended_to(self):
         self.archive_dir.mkdir(parents=True, exist_ok=True)
-        today = date.today().isoformat()
+        today = get_et_now().strftime("%Y-%m-%d")
         (self.archive_dir / f"{today}.json").write_text("{ not json")
 
         self.assertTrue(self.manager.write_snapshot("intraday", {"1628369": _player(27.5)}))
@@ -152,7 +152,7 @@ class LineMovementArchive(unittest.TestCase):
         was only ever discovered later, from the inventory.
         """
         self.archive_dir.mkdir(parents=True, exist_ok=True)
-        today = date.today().isoformat()
+        today = get_et_now().strftime("%Y-%m-%d")
         truncated = '{"date": "%s", "snapshots": [{"timest' % today
         (self.archive_dir / f"{today}.json").write_text(truncated)
 
@@ -171,7 +171,7 @@ class LineMovementArchive(unittest.TestCase):
         which is why the quarantine name deliberately does not end in .json.
         """
         self.archive_dir.mkdir(parents=True, exist_ok=True)
-        today = date.today().isoformat()
+        today = get_et_now().strftime("%Y-%m-%d")
         (self.archive_dir / f"{today}.json").write_text("{ not json")
         self.manager.write_snapshot("intraday", {"1628369": _player(27.5)})
 
@@ -194,7 +194,7 @@ class LineMovementArchive(unittest.TestCase):
         return False without ever reaching the write -- which would pass this
         test while testing nothing.
         """
-        today = date.today().isoformat()
+        today = get_et_now().strftime("%Y-%m-%d")
         first = {"timestamp": "t1", "label": "intraday", "players": {"1628369": _player(27.5)}}
         second = {"timestamp": "t2", "label": "intraday", "players": {"1628369": _player(31.5)}}
 
