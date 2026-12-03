@@ -508,26 +508,35 @@ def normalize_game_date(raw_value):
 # ==========================================
 # 3. MAIN AGGREGATION LOGIC
 # ==========================================
-def run_aggregation(stats_path, dk_path, fd_path, logs_path, shooting_path, assists_path, opp_assist_path, opp_def_path, games_path, shot_type_path, opp_shot_type_path, play_type_path, boxscores_path, output_path, pp_path=None, opp_team_advanced_path=None):
+def run_aggregation(artifacts, output_path):
+    """artifacts maps each scraper artifact's name to its path.
+
+    Required keys: stats, dk, fd, logs, shooting, assists, opp_assist,
+    opp_def, games, shot_type, opp_shot_type, play_type, boxscores.
+    Optional (omit or set None if the artifact wasn't scraped): pp,
+    opp_team_advanced.
+    """
     print("   Aggregating Data...")
 
     # A. Load All Data
-    df_stats = load_csv(stats_path)
-    df_dk = load_csv(dk_path)
-    df_fd = load_csv(fd_path)
+    df_stats = load_csv(artifacts["stats"])
+    df_dk = load_csv(artifacts["dk"])
+    df_fd = load_csv(artifacts["fd"])
+    pp_path = artifacts.get("pp")
     df_pp = load_csv(pp_path) if pp_path else pd.DataFrame()
-    df_logs = load_csv(logs_path)
-    
-    shooting_data = load_json(shooting_path)
-    assists_data = load_json(assists_path)
-    opp_assist_data = load_json(opp_assist_path)
-    opp_def_data = load_json(opp_def_path)
+    df_logs = load_csv(artifacts["logs"])
+
+    shooting_data = load_json(artifacts["shooting"])
+    assists_data = load_json(artifacts["assists"])
+    opp_assist_data = load_json(artifacts["opp_assist"])
+    opp_def_data = load_json(artifacts["opp_def"])
+    opp_team_advanced_path = artifacts.get("opp_team_advanced")
     opp_team_advanced_data = load_json(opp_team_advanced_path) if opp_team_advanced_path else {}
-    games_data = load_json(games_path)
-    shot_type_data = load_json(shot_type_path)
-    opp_shot_type_data = load_json(opp_shot_type_path)
-    play_type_data = load_json(play_type_path)
-    boxscores_data = load_json(boxscores_path)
+    games_data = load_json(artifacts["games"])
+    shot_type_data = load_json(artifacts["shot_type"])
+    opp_shot_type_data = load_json(artifacts["opp_shot_type"])
+    play_type_data = load_json(artifacts["play_type"])
+    boxscores_data = load_json(artifacts["boxscores"])
 
     # Closing-line overlays (CL Spread / CL Total Pts / CL Pts). Both of these
     # live only in Supabase -- there is no local scraper artifact for them, since
@@ -1179,18 +1188,20 @@ if __name__ == "__main__":
     base = "backend/data/current"
     season = resolve_season()
     run_aggregation(
-        f"{base}/season_stats.csv",
-        f"{base}/draftkings.csv",
-        f"{base}/fanduel.csv",
-        f"{base}/gamelogs_{season}.csv",
-        f"{base}/shooting_zones.json",
-        f"{base}/assist_zones.json",
-        f"{base}/opp_assist_zones.json",
-        f"{base}/opp_def_zones.json",
-        f"{base}/nba_dashboard_games.json",
-        f"{base}/shot_type_analysis.json",
-        f"{base}/opponent_defensive_ranks.json",
-        f"{base}/play_type_analysis.json",
-        f"{base}/boxscores.json",
-        f"{base}/master_feed.json"
+        {
+            "stats": f"{base}/season_stats.csv",
+            "dk": f"{base}/draftkings.csv",
+            "fd": f"{base}/fanduel.csv",
+            "logs": f"{base}/gamelogs_{season}.csv",
+            "shooting": f"{base}/shooting_zones.json",
+            "assists": f"{base}/assist_zones.json",
+            "opp_assist": f"{base}/opp_assist_zones.json",
+            "opp_def": f"{base}/opp_def_zones.json",
+            "games": f"{base}/nba_dashboard_games.json",
+            "shot_type": f"{base}/shot_type_analysis.json",
+            "opp_shot_type": f"{base}/opponent_defensive_ranks.json",
+            "play_type": f"{base}/play_type_analysis.json",
+            "boxscores": f"{base}/boxscores.json",
+        },
+        f"{base}/master_feed.json",
     )

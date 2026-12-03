@@ -458,22 +458,24 @@ def main():
             # STEP 2: Run Aggregator
             log_status(logger, "RUN", "Aggregator started")
             aggregator.run_aggregation(
-                stats_path=STATS_PATH,
-                dk_path=DK_PATH,
-                fd_path=FD_PATH,
-                pp_path=PP_PATH if prizepicks.prizepicks_enabled() else None,
-                logs_path=LOGS_PATH, 
-                shooting_path=SHOOTING_PATH,
-                assists_path=ASSISTS_PATH,
-                opp_assist_path=OPP_ASSIST_PATH,
-                opp_def_path=OPP_DEF_PATH,
-                opp_team_advanced_path=OPP_TEAM_ADV_PATH,
-                games_path=GAMES_PATH,
-                shot_type_path=SHOT_TYPE_PATH,
-                opp_shot_type_path=OPP_SHOT_TYPE_PATH,
-                play_type_path=PLAY_TYPE_PATH,
-                boxscores_path=BOXSCORES_PATH,
-                output_path=MASTER_PATH
+                {
+                    "stats": STATS_PATH,
+                    "dk": DK_PATH,
+                    "fd": FD_PATH,
+                    "pp": PP_PATH if prizepicks.prizepicks_enabled() else None,
+                    "logs": LOGS_PATH,
+                    "shooting": SHOOTING_PATH,
+                    "assists": ASSISTS_PATH,
+                    "opp_assist": OPP_ASSIST_PATH,
+                    "opp_def": OPP_DEF_PATH,
+                    "opp_team_advanced": OPP_TEAM_ADV_PATH,
+                    "games": GAMES_PATH,
+                    "shot_type": SHOT_TYPE_PATH,
+                    "opp_shot_type": OPP_SHOT_TYPE_PATH,
+                    "play_type": PLAY_TYPE_PATH,
+                    "boxscores": BOXSCORES_PATH,
+                },
+                output_path=MASTER_PATH,
             )
 
             total_time = time.time() - start_time
