@@ -934,6 +934,36 @@ function App() {
   const [isEdgeLoading, setIsEdgeLoading] = useState(true);
   const [isEdgeBoardOpen, setIsEdgeBoardOpen] = useState(false);
   const [isTrackRecordOpen, setIsTrackRecordOpen] = useState(false);
+
+  // No visible trigger for this one -- a button in the nav read as "a random
+  // lock icon" to anyone who isn't the operator. VITE_SHOW_TRACK_RECORD still
+  // gates whether the shortcut does anything at all; the operator token
+  // (minted inside TrackRecordPanel) gates whether the data behind it loads.
+  useEffect(() => {
+    if (import.meta.env.VITE_SHOW_TRACK_RECORD !== 'true') {
+      return;
+    }
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      const target = event.target as HTMLElement | null;
+      const isTypingTarget = target && (
+        target.tagName === 'INPUT'
+        || target.tagName === 'TEXTAREA'
+        || target.isContentEditable
+      );
+      if (isTypingTarget) {
+        return;
+      }
+
+      if (event.altKey && event.shiftKey && event.key.toLowerCase() === 'o') {
+        event.preventDefault();
+        setIsTrackRecordOpen((prev) => !prev);
+      }
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, []);
   const [dashboardUpdatedAt, setDashboardUpdatedAt] = useState<string | null>(null);
   const [pendingSelection, setPendingSelection] = useState<{
     id: number;
@@ -2348,12 +2378,6 @@ function App() {
     edgeSummary: edgeBoardSummary,
     isEdgeBoardOpen,
     onOpenEdgeBoard: () => setIsEdgeBoardOpen(true),
-    // The flag only controls whether this button renders; the operator
-    // token (minted inside TrackRecordPanel) controls whether the data
-    // behind it is reachable.
-    ...(import.meta.env.VITE_SHOW_TRACK_RECORD === 'true'
-      ? { onOpenTrackRecord: () => setIsTrackRecordOpen(true) }
-      : {}),
   };
 
 

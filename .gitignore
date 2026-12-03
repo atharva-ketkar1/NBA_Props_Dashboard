@@ -42,6 +42,7 @@ docs/prompts/
 docs/progress/
 docs/deployment/
 /docs/security/
+docs/operator/
 /docs/updates/2026-03-30_historical_odds_normalization.md 
 
 backend/scrapers/archive/
