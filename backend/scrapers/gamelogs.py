@@ -749,9 +749,9 @@ def run_scrape(output_path=None, season=None):
             pd.DataFrame(permanently_failed).to_csv(failed_manifest_path, index=False)
             print(f"\n      {len(permanently_failed)} dates permanently failed (partial or complete).")
             print(f"      Manifest written to: {failed_manifest_path}")
-            print(f"      Re-run the scraper with gamelogs.csv present — incremental mode will target only these gaps.")
+            print("      Re-run the scraper with gamelogs.csv present — incremental mode will target only these gaps.")
         else:
-            print(f"\n      All retried dates recovered successfully.")
+            print("\n      All retried dates recovered successfully.")
             failed_manifest_path = output_path.replace(".csv", "_failed_dates.csv")
             if os.path.exists(failed_manifest_path):
                 os.remove(failed_manifest_path)

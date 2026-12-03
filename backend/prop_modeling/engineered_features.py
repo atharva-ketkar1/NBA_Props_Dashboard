@@ -31,7 +31,7 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
-from typing import Dict, List, Optional, Sequence
+from typing import List, Optional, Sequence
 
 PROP_MODELING_DIR = Path(__file__).resolve().parent
 MODEL_DIR = PROP_MODELING_DIR / "exported_regression_model"

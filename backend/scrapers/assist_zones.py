@@ -116,7 +116,7 @@ def get_assist_zones_data(team_ids=None):
             all_player_stats.update(team_stats)
             error_count = 0 # reset consecutive error counter
             time.sleep(1.5) # respectful delay
-        except Exception as e:
+        except Exception:
             error_count += 1
             if error_count >= MAX_ERRORS:
                 print(f"\nCRITICAL: Encountered {MAX_ERRORS} consecutive errors from the proxy. Aborting assist zones fetch to prevent pipeline failure.\n")
@@ -175,7 +175,6 @@ def main():
     data = get_assist_zones_data()
     print(f"Fetched assist zones for {len(data)} players.")
     if "Victor Wembanyama" in data:
-        import json
         print("\nVictor Wembanyama:", data["Victor Wembanyama"], "\n")
 
 if __name__ == "__main__":

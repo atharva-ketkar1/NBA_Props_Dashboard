@@ -2090,7 +2090,7 @@ def main() -> int:
     if rows:
         from collections import Counter
         st_counts = Counter(r["stat_type"] for r in rows)
-        print(f"\nRows per stat type:")
+        print("\nRows per stat type:")
         for st, count in sorted(st_counts.items(), key=lambda x: -x[1]):
             print(f"  {st}: {count:,}")
         dates = sorted(set(r["game_date"] for r in rows))

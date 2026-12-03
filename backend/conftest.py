@@ -19,7 +19,6 @@ responsibility to remember:
    duplicated in `test_price_shopping.py` and `test_book_pause.py`.
 """
 
-import os
 import sys
 from pathlib import Path
 

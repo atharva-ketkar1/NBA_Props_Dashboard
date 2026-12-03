@@ -246,7 +246,6 @@ print(f"Stat types: {sorted(df['stat_type'].unique())}")
 print(f"Minutes rows: {len(minutes_df):,}")
 
 # %%
-import os
 
 # 1. Define your potential paths
 COLAB_PROP_PATH = "/content/drive/MyDrive/prop_training_dataset.csv"
@@ -2087,7 +2086,7 @@ export_meta = {
 atomic_write_json(export_dir / "minutes_model_metadata.json", minutes_metadata_payload)
 atomic_write_json(export_dir / "model_metadata.json", export_meta)
 
-print(f"\nAll files in export_dir:")
+print("\nAll files in export_dir:")
 for f in sorted(export_dir.iterdir()):
     print(f"  {f.name}  ({f.stat().st_size // 1024} KB)")
 

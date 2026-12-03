@@ -69,7 +69,6 @@ from minutes_model_config import (
     MINUTES_OOF_BLOCK_DATES,
     MINUTES_OOF_MIN_TRAIN_DATES,
     apply_modeled_minutes_features,
-    build_fallback_modeled_minutes,
     minutes_metrics_summary,
 )
 from injury_feature_config import (

@@ -29,7 +29,6 @@ from __future__ import annotations
 
 import argparse
 import hashlib
-import sys
 import tarfile
 from pathlib import Path
 from typing import Iterable, List, Tuple

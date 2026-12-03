@@ -646,7 +646,6 @@ def run_odds_update(
 
 if __name__ == "__main__":
     # Quick smoke test — run from the backend/ directory with env vars set
-    import sys
     BASE = os.path.join(os.path.dirname(__file__), '..', 'data', 'current')
     run_odds_update(
         dk_path=os.path.join(BASE, 'draftkings.csv'),

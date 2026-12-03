@@ -1,4 +1,3 @@
-import requests
 import pandas as pd
 import hashlib
 import json
@@ -706,13 +705,13 @@ if __name__ == "__main__":
     print(f"{'='*80}")
 
     if not df.empty:
-        print(f"\nOverview:")
+        print("\nOverview:")
         print(f"Total games: {len(df)}")
         print(f"Scheduled games: {df['is_scheduled'].sum()}")
         print(f"Live games: {df['is_live'].sum()}")
         print(f"Final games: {df['is_final'].sum()}")
 
-        print(f"\nGames Today:")
+        print("\nGames Today:")
 
         for idx, row in df.iterrows():
             if row['is_live']:
@@ -755,6 +754,6 @@ if __name__ == "__main__":
     with open(schedule_path, 'w') as f:
         json.dump(schedule_data, f, indent=2, default=str)
 
-    print(f"\nData saved to:")
+    print("\nData saved to:")
     print(f"   - {output_path}")
     print(f"   - {schedule_path}")

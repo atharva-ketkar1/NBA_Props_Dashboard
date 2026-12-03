@@ -23,8 +23,6 @@ import pandas as pd
 
 from prop_modeling.splits import (
     DEFAULT_TEST_DATES,
-    coverage,
-    WalkForwardBlock,
     latest_season_key,
     season_dates,
     walk_forward_blocks,

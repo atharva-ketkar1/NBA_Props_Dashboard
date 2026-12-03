@@ -10,7 +10,6 @@ from typing import Any, Dict, List, Optional, Sequence, Tuple
 from urllib.parse import urljoin
 from zoneinfo import ZoneInfo
 
-import requests
 from bs4 import BeautifulSoup
 from dotenv import load_dotenv
 from pypdf import PdfReader

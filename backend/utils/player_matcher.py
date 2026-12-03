@@ -1,6 +1,6 @@
 import unicodedata
 import re
-from rapidfuzz import process, fuzz, utils
+from rapidfuzz import process, fuzz
 
 class PlayerMatcher:
     def __init__(self, players_metadata):

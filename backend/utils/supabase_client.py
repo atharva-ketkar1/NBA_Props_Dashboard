@@ -26,7 +26,7 @@ def get_supabase_client():
     The service_role key bypasses RLS — only use on the backend/VM.
     NEVER expose SUPABASE_SERVICE_KEY to the frontend.
     """
-    from supabase import create_client, Client
+    from supabase import create_client
 
     url = os.environ.get("SUPABASE_URL", "").strip()
     key = os.environ.get("SUPABASE_SERVICE_KEY", "").strip()

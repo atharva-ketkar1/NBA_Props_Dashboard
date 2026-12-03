@@ -6,7 +6,7 @@ import logging
 import argparse
 import atexit
 import signal
-from datetime import datetime, timezone, timedelta
+from datetime import datetime
 from pathlib import Path
 from zoneinfo import ZoneInfo
 from dotenv import load_dotenv

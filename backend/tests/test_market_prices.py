@@ -22,7 +22,6 @@ pre-coerces through `_safe_float` (`build_prop_dataset.py:748-749, :797-798,
 """
 
 import ast
-import math
 import sys
 import unittest
 from pathlib import Path
@@ -31,7 +30,6 @@ BACKEND_DIR = Path(__file__).resolve().parents[1]
 if str(BACKEND_DIR) not in sys.path:
     sys.path.insert(0, str(BACKEND_DIR))
 
-from prop_modeling import market_prices as mp
 from prop_modeling.market_prices import (
     american_to_implied,
     american_to_payout_decimal,

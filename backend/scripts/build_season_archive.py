@@ -164,7 +164,7 @@ def build_rows(season, csv_path, boxscores_path=None):
         # full all-time player list, not filtered by current activity.
         roster = get_full_player_history()
         if not roster:
-            print(f"  WARNING: no player history available; DNP names will not resolve to IDs.")
+            print("  WARNING: no player history available; DNP names will not resolve to IDs.")
         matcher = PlayerMatcher(roster)
 
     rows = []

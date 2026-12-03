@@ -1,6 +1,3 @@
-import requests
-from requests.adapters import HTTPAdapter
-from urllib3.util.retry import Retry
 
 import os as _hc_os, sys as _hc_sys
 _hc_sys.path.insert(0, _hc_os.path.join(_hc_os.path.dirname(_hc_os.path.abspath(__file__)), ".."))

@@ -1,6 +1,4 @@
-import pandas as pd
 import requests
-import json
 import os
 from requests.adapters import HTTPAdapter
 from urllib3.util.retry import Retry

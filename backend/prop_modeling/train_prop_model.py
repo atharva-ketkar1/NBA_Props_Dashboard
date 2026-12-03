@@ -19,7 +19,6 @@ from feature_schema import (
     DEFAULT_DATASET_PATH,
     DEFAULT_MODEL_DIR,
     FEATURE_GROUPS,
-    MODEL_FEATURE_COLUMNS,
     MODEL_TARGET_COLUMN,
 )
 

@@ -8,7 +8,7 @@ from datetime import datetime, timedelta, timezone
 sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 sys.path.append(os.path.dirname(os.path.abspath(__file__)))
 from utils.logging_utils import configure_logging, log_section, log_status
-from master_cron import load_state, save_state, run_pipeline_if_needed, check_closing_lines, run_intraday_if_needed, STATE_FILE, SCHEDULE_PATH
+from master_cron import load_state, run_pipeline_if_needed, check_closing_lines, run_intraday_if_needed, STATE_FILE, SCHEDULE_PATH
 
 configure_logging()
 logger = logging.getLogger("CronSimulator")

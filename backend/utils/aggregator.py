@@ -509,8 +509,7 @@ def normalize_game_date(raw_value):
 # 3. MAIN AGGREGATION LOGIC
 # ==========================================
 def run_aggregation(stats_path, dk_path, fd_path, logs_path, shooting_path, assists_path, opp_assist_path, opp_def_path, games_path, shot_type_path, opp_shot_type_path, play_type_path, boxscores_path, output_path, pp_path=None, opp_team_advanced_path=None):
-    print(f"   Aggregating Data...")
-    import gc
+    print("   Aggregating Data...")
 
     # A. Load All Data
     df_stats = load_csv(stats_path)

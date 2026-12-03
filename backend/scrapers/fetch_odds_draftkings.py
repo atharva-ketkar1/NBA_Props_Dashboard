@@ -1,12 +1,9 @@
 import time
 import random
-import re
 import logging
 from datetime import datetime
 from dateutil import tz
 import pandas as pd
-import os
-import urllib.parse
 from dotenv import load_dotenv
 
 import os as _hc_os, sys as _hc_sys
