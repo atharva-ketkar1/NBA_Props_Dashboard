@@ -21,6 +21,7 @@ import type {
   SimilarPlayerCandidate,
   SportsbookId,
 } from '../../types.js';
+import type { PickLedgerRow } from './trackRecord.js';
 
 const PLAYER_PROP_SELECT = 'player_id, stat_type, sportsbook, line, over_odds, under_odds, implied, game_date, game_id, updated_at';
 const PLAYER_BASE_SELECT = 'id, name, team, position, height_inches, weight_lbs, stats';
@@ -1778,6 +1779,64 @@ export async function fetchSeasonSplitsPayload(
         shotTypeAnalysis,
         playTypeAnalysis,
       };
+    },
+  );
+}
+
+const PICK_LEDGER_TABLE = 'pick_ledger';
+const PICK_LEDGER_SELECT = [
+  'game_date', 'recommendation_key', 'player_id', 'player_name', 'team', 'opponent',
+  'game_id', 'stat_type', 'pick', 'sportsbook', 'line', 'odds', 'opposite_odds',
+  'edge_score', 'confidence', 'model_prob_pick', 'market_prob_pick', 'origin',
+  'first_logged_at', 'refresh_label', 'closing_line', 'closing_odds',
+  'closing_opposite_odds', 'result_status', 'final_value', 'result_note', 'graded_at',
+].join(', ');
+const DEFAULT_TRACK_RECORD_CACHE_MS = 5 * 60_000;
+const TRACK_RECORD_CACHE_MS = getServerNumberEnv('DASHBOARD_TRACK_RECORD_CACHE_MS', DEFAULT_TRACK_RECORD_CACHE_MS);
+
+/**
+ * Every row in `pick_ledger`, for the operator track-record panel.
+ *
+ * Aggregated server-side in `trackRecord.summarizeTrackRecord` -- the whole
+ * point of capping the API response at ~100 raw rows is that the full table
+ * never reaches the browser, so this loader is the one place allowed to hold
+ * every row at once. ~2,500 rows/season (CLAUDE.md) stays well inside one
+ * PAGE_SIZE page for a while, but it is still paginated like every other bulk
+ * read here so it does not silently truncate once that stops being true.
+ */
+export async function fetchTrackRecordPayload(): Promise<PickLedgerRow[]> {
+  return readCached(
+    buildCacheKey(['pick_ledger', 'all']),
+    TRACK_RECORD_CACHE_MS,
+    async () => {
+      const supabase = getSupabaseAdmin();
+      const allRows: PickLedgerRow[] = [];
+
+      for (let start = 0; ; start += PAGE_SIZE) {
+        const { data, error } = await supabase
+          .from(PICK_LEDGER_TABLE)
+          .select(PICK_LEDGER_SELECT)
+          .order('game_date', { ascending: true })
+          .range(start, start + PAGE_SIZE - 1);
+
+        if (error && isMissingRelationError(error, PICK_LEDGER_TABLE)) {
+          // Deploying the route before the migration has run is safe: an
+          // empty ledger reads as "nothing backfilled yet", not an error.
+          return allRows;
+        }
+
+        assertNoError(error, PICK_LEDGER_TABLE);
+
+        if (!data?.length) {
+          return allRows;
+        }
+
+        allRows.push(...(data as unknown as PickLedgerRow[]));
+
+        if (data.length < PAGE_SIZE) {
+          return allRows;
+        }
+      }
     },
   );
 }

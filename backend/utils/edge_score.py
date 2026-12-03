@@ -13,7 +13,7 @@ import requests
 from dotenv import load_dotenv
 
 from prop_modeling.p_over_calibration import has_usable_spread, honest_p_over, ranking_signal
-from utils import health_ledger, health_monitor, injury_availability
+from utils import health_ledger, health_monitor, injury_availability, pick_ledger
 from prop_modeling.market_prices import american_to_implied, hold, no_vig_from_american
 from prop_modeling.injury_feature_config import (
     CREATION_BENEFIT_POTENTIAL_AST_THRESHOLD,
@@ -5765,11 +5765,15 @@ def _serialize_recommendation_for_results(recommendation: Dict[str, Any]) -> Dic
         "odds_display": recommendation.get("odds_display"),
         "edge_score": _safe_float(recommendation.get("display_edge_score"), _safe_float(recommendation.get("edge_score"))),
         "first_logged_at": recommendation.get("first_logged_at"),
-        # The last line the market showed while the pick was still live. `line`
-        # stays the published price and is what the result settles against; this
-        # is only ever the comparison.
+        "confidence": _safe_float(recommendation.get("confidence")),
+        "display_confidence": recommendation.get("display_confidence"),
+        "guardrail_active": bool(recommendation.get("guardrail_active")),
+        # The last line/price the market showed while the pick was still live.
+        # `line`/`odds`/`opposite_odds` stay the published price and are what
+        # the result settles against; these are only ever the comparison.
         "closing_line": _safe_float(recommendation.get("current_line")),
         "closing_odds": _safe_float(recommendation.get("current_odds")),
+        "closing_opposite_odds": _safe_float(recommendation.get("current_opposite_odds")),
     }
 
 
@@ -6227,6 +6231,117 @@ def _closing_line_value_text(recommendation: Any) -> str:
     return f"now {_format_line(current_line)} · CLV {clv:+.1f}{marker}"
 
 
+def _closing_price_value(recommendation: Any) -> Dict[str, Any]:
+    """How far the price moved past the one we published, in probability points.
+
+    `_closing_line_value` compares lines, which almost never move. The price
+    moves ~6.5x as often (CLAUDE.md), so this is the metric that actually
+    varies. `published_prob`/`closing_prob` are the pick side's fair win
+    probability where both prices on that side of the market are known
+    (de-vigged via `no_vig_from_american`), falling back to the one-sided
+    implied probability when either opposite price is missing. The fallback
+    always applies to *both* numbers together -- mixing a de-vigged published
+    probability with a one-sided closing one (or vice versa) would compare two
+    different quantities under one name, so `devigged` records which pair was
+    actually used.
+
+    Positive `price_clv` means the published price was better than the close.
+    """
+    blank = {
+        "available": False,
+        "published_prob": None,
+        "closing_prob": None,
+        "price_clv": None,
+        "beat_close": False,
+        "devigged": None,
+    }
+    if not isinstance(recommendation, dict):
+        return blank
+
+    side = str(recommendation.get("pick") or "").strip().lower()
+    if side not in {"over", "under"}:
+        return blank
+
+    # Live ledger entries carry `current_odds`/`current_opposite_odds`; a
+    # queued recap entry has frozen the same prices as `closing_odds`/
+    # `closing_opposite_odds`. None of the four keys being present at all means
+    # the pick was published before price tracking was recorded -- a different
+    # fact from the book having pulled the prop.
+    tracked = any(
+        key in recommendation
+        for key in ("current_odds", "closing_odds", "current_opposite_odds", "closing_opposite_odds")
+    )
+    if not tracked:
+        return blank
+
+    odds = _safe_float(recommendation.get("odds"))
+    opposite_odds = _safe_float(recommendation.get("opposite_odds"))
+
+    closing_odds = _safe_float(recommendation.get("current_odds"))
+    if closing_odds is None:
+        closing_odds = _safe_float(recommendation.get("closing_odds"))
+    closing_opposite_odds = _safe_float(recommendation.get("current_opposite_odds"))
+    if closing_opposite_odds is None:
+        closing_opposite_odds = _safe_float(recommendation.get("closing_opposite_odds"))
+
+    if odds is None or closing_odds is None:
+        return blank
+
+    devigged_published = no_vig_from_american(odds, opposite_odds)
+    devigged_closing = no_vig_from_american(closing_odds, closing_opposite_odds)
+
+    if devigged_published is not None and devigged_closing is not None:
+        published_prob = devigged_published
+        closing_prob = devigged_closing
+        devigged = True
+    else:
+        published_prob = american_to_implied(odds)
+        closing_prob = american_to_implied(closing_odds)
+        devigged = False
+
+    if published_prob is None or closing_prob is None:
+        return blank
+
+    price_clv = published_prob - closing_prob
+    return {
+        "available": True,
+        "published_prob": round(published_prob, 4),
+        "closing_prob": round(closing_prob, 4),
+        "price_clv": round(price_clv, 4),
+        "beat_close": price_clv > 0,
+        "devigged": devigged,
+    }
+
+
+def _closing_price_value_summary(recommendations: List[Dict[str, Any]]) -> Dict[str, Any]:
+    """Beat-the-close rate on price across a slate, mirroring `_closing_line_value_summary`."""
+    measured = [
+        _closing_price_value(recommendation)
+        for recommendation in recommendations
+        if isinstance(recommendation, dict)
+    ]
+    measured = [value for value in measured if value.get("available")]
+    if not measured:
+        return {
+            "measured": 0,
+            "beat_close": 0,
+            "beat_close_rate": None,
+            "average_price_clv": None,
+            "devigged_count": 0,
+        }
+
+    beat = sum(1 for value in measured if value.get("beat_close"))
+    total_clv = sum(float(value.get("price_clv") or 0.0) for value in measured)
+    devigged_count = sum(1 for value in measured if value.get("devigged"))
+    return {
+        "measured": len(measured),
+        "beat_close": beat,
+        "beat_close_rate": round(beat / len(measured), 3),
+        "average_price_clv": round(total_clv / len(measured), 4),
+        "devigged_count": devigged_count,
+    }
+
+
 def _format_line(value: Any) -> str:
     number = _safe_float(value)
     if number is None:
@@ -6330,6 +6445,7 @@ def _tracker_running_recommendations(
         if isinstance(live, dict):
             recommendation["current_line"] = live.get("line")
             recommendation["current_odds"] = live.get("odds")
+            recommendation["current_opposite_odds"] = live.get("opposite_odds")
             recommendation["current_odds_display"] = live.get("odds_display")
             # Carried for the same reason as the line: an injury that moves the
             # projection shows up here, and quoting the real move is better than
@@ -6341,6 +6457,7 @@ def _tracker_running_recommendations(
         else:
             recommendation["current_line"] = None
             recommendation["current_odds"] = None
+            recommendation["current_opposite_odds"] = None
             recommendation["current_odds_display"] = None
             recommendation["current_edge_score"] = None
             recommendation["current_confidence"] = None
@@ -8178,6 +8295,33 @@ def _process_results_recaps(master_feed: List[Dict[str, Any]], state: Dict[str, 
         # One message per origin, each to the channel that published it, so a
         # channel's results reconcile against what that channel actually stated.
         split_results = _split_graded_results_by_origin(graded_results)
+
+        # Write the durable ledger from the graded result itself, before the
+        # send loop below ever runs. `_write_results_recap_history` used to be
+        # the only record of a graded pick, and it was written inside that
+        # loop after a successful Discord send -- so a Discord outage, or a
+        # local run with blanked webhooks, graded picks and recorded nothing.
+        # This cannot raise into the send loop: a lost history write is far
+        # better than a lost slate recap.
+        try:
+            recap_ledger_rows: List[Dict[str, Any]] = []
+            for origin, origin_results in split_results.items():
+                recap_ledger_rows.extend(
+                    pick_ledger.build_ledger_rows(
+                        origin_results.get("recommendations", []),
+                        game_date=normalized_date,
+                        origin=origin,
+                        refresh_label=recap_payload.get("refresh_label"),
+                    )
+                )
+            if pick_ledger.sync_rows(recap_ledger_rows):
+                health_ledger.record_success("sync:supabase_pick_ledger", rows=len(recap_ledger_rows))
+            else:
+                health_ledger.record_failure("sync:supabase_pick_ledger", "pick_ledger upsert failed")
+        except Exception as exc:
+            logger.warning("Pick ledger sync failed for recap %s: %s", normalized_date, exc)
+            health_ledger.record_failure("sync:supabase_pick_ledger", exc)
+
         any_sent = False
         all_sent = True
         for origin in RESULT_ORIGINS:
@@ -9150,6 +9294,43 @@ def run_edge_score_refresh(
     # Discord outage still lands the artifact.
     _write_json_atomic(EDGE_SCORE_PATH, payload)
     _write_history_snapshot(payload)
+
+    # Durable record of every tracked pick for the live slate date(s), written
+    # whether or not any Discord webhook fired: `tracker_running_recommendations`
+    # and `preview_running_recommendations` are computed unconditionally in
+    # `_publish_slate_date`, not gated on a successful send. This is what
+    # captures closing-price movement even for a pick that is never graded.
+    try:
+        pick_ledger_rows: List[Dict[str, Any]] = []
+        for result in publish_results:
+            result_slate_date = result.get("slate_date")
+            if not result_slate_date:
+                continue
+            for origin, running_recommendations in (
+                ("tracker", result.get("tracker_running_recommendations") or []),
+                ("preview", result.get("preview_running_recommendations") or []),
+            ):
+                if not running_recommendations:
+                    continue
+                pick_ledger_rows.extend(
+                    pick_ledger.build_ledger_rows(
+                        [
+                            _serialize_recommendation_for_results(recommendation)
+                            for recommendation in running_recommendations
+                            if isinstance(recommendation, dict)
+                        ],
+                        game_date=result_slate_date,
+                        origin=origin,
+                        refresh_label=refresh_label,
+                    )
+                )
+        if pick_ledger.sync_rows(pick_ledger_rows):
+            health_ledger.record_success("sync:supabase_pick_ledger", rows=len(pick_ledger_rows))
+        else:
+            health_ledger.record_failure("sync:supabase_pick_ledger", "pick_ledger upsert failed")
+    except Exception as exc:
+        logger.warning("Pick ledger sync failed: %s", exc)
+        health_ledger.record_failure("sync:supabase_pick_ledger", exc)
 
     # Housekeeping runs every refresh and forces the write when it trims, so a
     # stale file cannot survive on the strength of a quiet slate.

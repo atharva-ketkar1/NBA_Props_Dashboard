@@ -396,3 +396,18 @@ export interface EdgeScorePayload {
   recommendations: EdgeScoreRecommendation[];
   notification: Record<string, any>;
 }
+
+// The row and summary shapes for the operator track-record panel are defined
+// once, in `api/_lib/trackRecord.ts`, where the aggregation logic that
+// produces and consumes them lives -- re-exported here so components can
+// import them from `types` like everything else.
+export type {
+  CalibrationBin,
+  PickLedgerRow,
+  PriceClvSummary,
+  QuantileBucket,
+  RecordSummary,
+  TrackRecordFilters,
+  TrackRecordSummary,
+  WilsonInterval,
+} from './api/_lib/trackRecord';

@@ -1,7 +1,7 @@
 import { createHmac, randomBytes, timingSafeEqual } from 'crypto';
 import { getOptionalEnv } from './supabaseAdmin.js';
 
-type AccessScope = 'player' | 'archive';
+type AccessScope = 'player' | 'archive' | 'operator';
 
 type AccessPayload = {
   exp: number;
@@ -198,4 +198,22 @@ export function readPlayerToken(request: Request, token: string) {
 export function readArchiveToken(request: Request, token: string) {
   const payload = verifyToken(request, token, 'archive');
   return payload ? { playerId: payload.playerId, season: payload.season! } : null;
+}
+
+// `playerId` is meaningless for an operator token -- `verifyToken`'s generic
+// shape check still requires a positive integer, so a fixed sentinel is used
+// rather than relaxing that check for every scope.
+const OPERATOR_TOKEN_PLAYER_ID = 1;
+
+export function issueOperatorAccessToken(sessionId: string) {
+  return buildToken({
+    playerId: OPERATOR_TOKEN_PLAYER_ID,
+    scope: 'operator',
+    sessionId,
+  });
+}
+
+export function readOperatorToken(request: Request, token: string) {
+  const payload = verifyToken(request, token, 'operator');
+  return payload ? { sessionId: payload.sessionId } : null;
 }

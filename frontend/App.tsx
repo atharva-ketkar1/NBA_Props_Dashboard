@@ -25,6 +25,7 @@ import {
 } from './types';
 import { MobileViewSwitcher, MobileView } from './components/MobileViewSwitcher';
 import { EdgeBoardPanel } from './components/EdgeBoardPanel';
+import { TrackRecordPanel } from './components/TrackRecordPanel';
 import {
   ALL_SEASONS_LABEL,
   ARCHIVE_SEASONS,
@@ -932,6 +933,7 @@ function App() {
   const [edgePayload, setEdgePayload] = useState<EdgeScorePayload | null>(null);
   const [isEdgeLoading, setIsEdgeLoading] = useState(true);
   const [isEdgeBoardOpen, setIsEdgeBoardOpen] = useState(false);
+  const [isTrackRecordOpen, setIsTrackRecordOpen] = useState(false);
   const [dashboardUpdatedAt, setDashboardUpdatedAt] = useState<string | null>(null);
   const [pendingSelection, setPendingSelection] = useState<{
     id: number;
@@ -2346,6 +2348,12 @@ function App() {
     edgeSummary: edgeBoardSummary,
     isEdgeBoardOpen,
     onOpenEdgeBoard: () => setIsEdgeBoardOpen(true),
+    // The flag only controls whether this button renders; the operator
+    // token (minted inside TrackRecordPanel) controls whether the data
+    // behind it is reachable.
+    ...(import.meta.env.VITE_SHOW_TRACK_RECORD === 'true'
+      ? { onOpenTrackRecord: () => setIsTrackRecordOpen(true) }
+      : {}),
   };
 
 
@@ -2660,6 +2668,11 @@ function App() {
           activeRecommendationKey={activeEdgeRecommendationKey}
           onClose={() => setIsEdgeBoardOpen(false)}
           onSelectRecommendation={handleSelectEdgeRecommendation}
+        />
+
+        <TrackRecordPanel
+          isOpen={isTrackRecordOpen}
+          onClose={() => setIsTrackRecordOpen(false)}
         />
 
       </div>

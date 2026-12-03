@@ -256,6 +256,15 @@ UNITS = {
         "stale_after_s": 3 * HOUR,
         "min_breakage_s": HOUR,
     },
+    "sync:supabase_pick_ledger": {
+        "label": "Pick ledger sync",
+        "expected_interval_s": 1800,
+        "stale_after_s": 3 * HOUR,
+        "min_breakage_s": HOUR,
+        # A failed sync loses durable history, not the slate itself -- the
+        # local tracker/recap state still has what it needs for Discord.
+        "severity": "warn",
+    },
     # NOTE: no model-load unit yet. A missing or corrupt .cbm after a bad deploy is
     # exactly the kind of lasting failure this module is for, but edge_score handles
     # a dark ML component gracefully by design (it is dark all of early season), so

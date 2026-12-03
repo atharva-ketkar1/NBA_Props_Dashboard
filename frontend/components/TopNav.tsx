@@ -1,5 +1,5 @@
 import React from 'react';
-import { Info, Menu, TrendingUp } from 'lucide-react';
+import { Info, Lock, Menu, TrendingUp } from 'lucide-react';
 import { ASSETS_BASE } from '../utils/config';
 import { GlossaryModal } from './GlossaryModal';
 import { createPortal } from 'react-dom';
@@ -24,6 +24,9 @@ interface TopNavProps {
     isEdgeBoardOpen?: boolean;
     edgeSummary?: TopNavEdgeSummary | null;
     dashboardUpdatedAt?: string | null;
+    // Present only when VITE_SHOW_TRACK_RECORD is on -- the flag controls
+    // whether this button exists at all, not just whether it is enabled.
+    onOpenTrackRecord?: () => void;
 }
 
 function formatNavTimestamp(value?: string | null) {
@@ -87,6 +90,7 @@ export const TopNav: React.FC<TopNavProps> = ({
     isEdgeBoardOpen = false,
     edgeSummary,
     dashboardUpdatedAt,
+    onOpenTrackRecord,
 }) => {
     const [showGlossary, setShowGlossary] = React.useState(false);
     const BASE_URL = `${ASSETS_BASE}/assets/sport_logos`;
@@ -161,6 +165,18 @@ export const TopNav: React.FC<TopNavProps> = ({
                                 }`}
                         >
                             <TrendingUp className="h-4 w-4" />
+                        </button>
+                    )}
+
+                    {onOpenTrackRecord && (
+                        <button
+                            type="button"
+                            onClick={onOpenTrackRecord}
+                            aria-label="Open track record"
+                            title="Track Record (operator)"
+                            className="hidden rounded-lg p-2 text-gray-400 transition-colors hover:bg-borderMedium/50 hover:text-white sm:block"
+                        >
+                            <Lock className="h-5 w-5" />
                         </button>
                     )}
 

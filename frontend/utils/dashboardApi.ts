@@ -1,5 +1,5 @@
-import { fetchAppJson } from './network';
-import { EdgeScorePayload, SimilarPlayerCandidate, SportsbookId } from '../types';
+import { buildAppUrl, fetchAppJson, fetchJson } from './network';
+import { EdgeScorePayload, SimilarPlayerCandidate, SportsbookId, TrackRecordSummary } from '../types';
 
 type BootstrapResponse = {
   effectiveSportsbook?: SportsbookId;
@@ -174,4 +174,44 @@ export function fetchDashboardSeasonSplits(
     playerId,
     season,
   });
+}
+
+type OperatorAccessResponse = {
+  operatorToken: string;
+  expiresAt: number;
+};
+
+const OPERATOR_TOKEN_HEADER = 'x-propx-operator';
+
+/** Exchanges a passphrase for a short-TTL operator token. The token is kept
+ *  in memory by the caller only -- never written to localStorage/sessionStorage,
+ *  since a copied-out token should expire in minutes, not persist. */
+export function requestOperatorAccess(passphrase: string) {
+  const headers = new Headers({ 'Content-Type': 'application/json' });
+  headers.set('x-propx-client', 'web');
+
+  return fetchJson<OperatorAccessResponse>(buildAppUrl('/api/operator-access'), {
+    method: 'POST',
+    headers,
+    body: JSON.stringify({ passphrase }),
+    credentials: 'same-origin',
+  });
+}
+
+export function fetchTrackRecord(
+  operatorToken: string,
+  filters: { origin?: string | null; sportsbook?: string | null; statType?: string | null } = {},
+) {
+  const headers = new Headers();
+  headers.set(OPERATOR_TOKEN_HEADER, operatorToken);
+  headers.set('x-propx-client', 'web');
+
+  return fetchJson<TrackRecordSummary>(
+    buildAppUrl('/api/track-record', {
+      origin: filters.origin,
+      sportsbook: filters.sportsbook,
+      statType: filters.statType,
+    }),
+    { headers, credentials: 'same-origin' },
+  );
 }

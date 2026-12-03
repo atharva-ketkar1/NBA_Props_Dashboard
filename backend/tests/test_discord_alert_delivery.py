@@ -559,5 +559,61 @@ class RecapPaginationTests(unittest.TestCase):
         self.assertLessEqual(per_message, 6000)
 
 
+class PickLedgerWrittenIndependentOfDiscordTests(unittest.TestCase):
+    """The durable ledger write must not depend on a successful Discord send.
+
+    Today `_write_results_recap_history` is called inside the send loop in
+    `_process_results_recaps`, after `_send_discord_results_recap` returns a
+    message -- so a Discord outage, or a local run with blanked webhooks,
+    grades picks and records nothing durable. The pick ledger exists to fix
+    exactly that: it has to be written from the graded result itself, before
+    the send loop runs, so a pick is recorded whether or not any webhook
+    fired. This must fail before that write is added and pass after.
+    """
+
+    def _pending_state(self, game_date):
+        pick = _recommendation(player_id=1, game_id="G1", score=80.0, rank=1, game_date=game_date)
+        pick["result_status"] = "cashed"
+        pick["result_label"] = "Cashed"
+        pick["final_value"] = 25.0
+        return {
+            "pending_result_recaps": {
+                game_date: {
+                    "game_date": game_date,
+                    "recommendations": [pick],
+                    "tracked_recommendations": {pick["recommendation_key"]: pick},
+                }
+            },
+            "discord_tracker_state_by_date": {},
+            "sent_result_recaps": {},
+        }
+
+    def test_ledger_write_happens_even_when_discord_send_returns_none(self):
+        game_date = "2026-10-24"
+        state = self._pending_state(game_date)
+        synced_rows = []
+
+        with patch.object(es, "get_et_now", return_value=datetime(2026, 10, 25, 19, 0, tzinfo=ET)), \
+             patch.object(es, "_grade_results_recap", side_effect=lambda payload, feed, allow_partial=False: {
+                 "ready": True,
+                 "unresolved": [],
+                 "summary": {"cashed": 1, "lost": 0, "push": 0, "void": 0,
+                             "graded_count": 1, "unresolved_count": 0},
+                 "recommendations": list(payload.get("recommendations") or []),
+             }), \
+             patch.object(es, "_send_discord_results_recap", return_value=None), \
+             patch.object(es, "_write_results_recap_history", return_value=None), \
+             patch.object(es.pick_ledger, "sync_rows",
+                          side_effect=lambda rows: (synced_rows.extend(rows), True)[1]):
+            es._process_results_recaps([], state)
+
+        self.assertTrue(
+            synced_rows,
+            "the pick ledger must be written even though no Discord send succeeded",
+        )
+        self.assertEqual(synced_rows[0]["recommendation_key"], "1|2026-10-24|PTS|over")
+        self.assertEqual(synced_rows[0]["result_status"], "cashed")
+
+
 if __name__ == "__main__":
     unittest.main()
