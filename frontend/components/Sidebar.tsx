@@ -2,7 +2,7 @@ import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { ChevronDown, Search, Lock, Plus, LockOpen, X, Check } from 'lucide-react';
 import { Player, Game, SportsbookId } from '../types';
 import { ImageWithFallback } from './ui/ImageWithFallback';
-import { ASSETS_BASE } from '../utils/config';
+import { ASSETS_BASE, USE_DB } from '../utils/config';
 import { getSportsbookProp, playerHasSportsbookPropForDate } from '../utils/propResolution';
 import { fetchApiJson } from '../utils/network';
 import { fetchDashboardGames } from '../utils/dashboardApi';
@@ -12,8 +12,6 @@ import {
     getAvailableSportsbooksForDate,
     resolveBestSportsbook,
 } from '../utils/sportsbooks';
-
-const USE_DB = import.meta.env.VITE_USE_DB === 'true';
 
 type PlayerAvailabilityByDate = Record<number, Record<string, Record<string, Record<string, boolean>>>>;
 

@@ -4,7 +4,7 @@ import { LIVE_SEASON, SEASON_LABEL_KEY, TEAM_IDS } from '../constants';
 import { HoverTooltip, HoveredGameData } from './HoverTooltip';
 import { colors } from '../utils/propsmadness_colors';
 import { motion } from 'framer-motion';
-import { ASSETS_BASE } from '../utils/config';
+import { ASSETS_BASE, USE_DB } from '../utils/config';
 import { getDashboardDate, getDashboardScheduleDates } from '../utils/dashboardDate';
 import {
     formatOverlayAxisValue,
@@ -15,8 +15,6 @@ import type { BaseStatMode } from '../utils/filterOverlays';
 import { fetchApiJson } from '../utils/network';
 import { fetchDashboardGames } from '../utils/dashboardApi';
 import { STAT_LABELS } from '../utils/statLabels';
-
-const USE_DB = import.meta.env.VITE_USE_DB === 'true';
 
 interface BarChartProps {
     player?: Player;

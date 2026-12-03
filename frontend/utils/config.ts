@@ -9,3 +9,15 @@
  * references throughout the frontend components.
  */
 export const ASSETS_BASE = import.meta.env.VITE_ASSETS_URL ?? '';
+
+/**
+ * USE_DB: which delivery mode the app is built for.
+ *
+ * - true (DB mode): fetch from the Vercel serverless routes in frontend/api/.
+ * - false/unset (JSON mode): fetch master_feed.json and friends from
+ *   VITE_API_BASE_URL and filter in memory.
+ *
+ * A single source of truth -- this used to be declared independently in
+ * App.tsx, Sidebar.tsx and BarChart.tsx.
+ */
+export const USE_DB = import.meta.env.VITE_USE_DB === 'true';

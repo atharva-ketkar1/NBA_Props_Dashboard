@@ -47,6 +47,7 @@ import {
 } from './utils/propResolution';
 import { fetchApiJson } from './utils/network';
 import { rankSimilarPlayersBothModes } from './utils/similarPlayers';
+import { USE_DB } from './utils/config';
 import type { BaseStatMode } from './utils/filterOverlays';
 import {
   ArchiveInjuryCoverage,
@@ -1075,10 +1076,9 @@ function App() {
 
   // ──────────────────────────────────────────────────────────────
   // Data fetching
-  // Set VITE_USE_DB=true in Vercel to fetch from the server-side Vercel API.
-  // Set VITE_USE_DB=false (or omit) to fall back to master_feed.json.
+  // USE_DB: true fetches from the server-side Vercel API, false (or unset)
+  // falls back to master_feed.json. See utils/config.ts.
   // ──────────────────────────────────────────────────────────────
-  const USE_DB = import.meta.env.VITE_USE_DB === 'true';
   const FULL_DB_POLL_MS = parsePollMs(import.meta.env.VITE_FULL_DB_POLL_MS, 60 * 60 * 1000);
   const HOT_DATA_POLL_MS = parsePollMs(import.meta.env.VITE_HOT_DATA_POLL_MS, 2 * 60 * 1000);
   // Prefetch is the expensive half: each one is a sequential, signed,
