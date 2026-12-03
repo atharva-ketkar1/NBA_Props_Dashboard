@@ -859,6 +859,54 @@ export function rankSimilarPlayers({
     .slice(0, limit);
 }
 
+/**
+ * Both tabs in one call. Position mode always asks for two more candidates
+ * than prop mode -- a convention every caller used to duplicate by hand.
+ */
+export function rankSimilarPlayersBothModes({
+  player,
+  players,
+  activeTab,
+  activeSportsbook,
+  selectedGameDate,
+  targetOpponent,
+  limit = DEFAULT_CANDIDATE_LIMIT,
+}: {
+  player?: Player | null;
+  players: Player[];
+  activeTab: string;
+  activeSportsbook: SupportedSportsbook;
+  selectedGameDate?: string | null;
+  targetOpponent?: string | null;
+  limit?: number;
+}): {
+  similarCandidatesByProp: SimilarPlayerCandidate[];
+  similarCandidatesByPosition: SimilarPlayerCandidate[];
+} {
+  return {
+    similarCandidatesByProp: rankSimilarPlayers({
+      player,
+      players,
+      activeTab,
+      activeSportsbook,
+      selectedGameDate,
+      mode: 'prop',
+      targetOpponent,
+      limit,
+    }),
+    similarCandidatesByPosition: rankSimilarPlayers({
+      player,
+      players,
+      activeTab,
+      activeSportsbook,
+      selectedGameDate,
+      mode: 'position',
+      targetOpponent,
+      limit: limit + 2,
+    }),
+  };
+}
+
 export function buildSimilarPlayersDataset({
   player,
   players,

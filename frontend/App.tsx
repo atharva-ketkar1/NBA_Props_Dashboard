@@ -46,7 +46,7 @@ import {
   playerHasSportsbookPropForDate,
 } from './utils/propResolution';
 import { fetchApiJson } from './utils/network';
-import { rankSimilarPlayers } from './utils/similarPlayers';
+import { rankSimilarPlayersBothModes } from './utils/similarPlayers';
 import type { BaseStatMode } from './utils/filterOverlays';
 import {
   ArchiveInjuryCoverage,
@@ -2256,28 +2256,15 @@ function App() {
                 displayPlayerOpponent,
                 similarCandidateLimit,
               )
-              : {
-                similarCandidatesByProp: rankSimilarPlayers({
-                  player: displayPlayer,
-                  players: playersWithProps,
-                  activeTab,
-                  activeSportsbook,
-                  selectedGameDate: resolvedSelectedGameDate,
-                  mode: 'prop',
-                  targetOpponent: displayPlayerOpponent,
-                  limit: similarCandidateLimit,
-                }),
-                similarCandidatesByPosition: rankSimilarPlayers({
-                  player: displayPlayer,
-                  players: playersWithProps,
-                  activeTab,
-                  activeSportsbook,
-                  selectedGameDate: resolvedSelectedGameDate,
-                  mode: 'position',
-                  targetOpponent: displayPlayerOpponent,
-                  limit: similarCandidateLimit + 2,
-                }),
-              };
+              : rankSimilarPlayersBothModes({
+                player: displayPlayer,
+                players: playersWithProps,
+                activeTab,
+                activeSportsbook,
+                selectedGameDate: resolvedSelectedGameDate,
+                targetOpponent: displayPlayerOpponent,
+                limit: similarCandidateLimit,
+              });
 
             if (cancelled) {
               return;

@@ -12,13 +12,12 @@ import {
   liveSeasonKey,
   priorSeasonKeys,
 } from '../../constants.js';
-import { rankSimilarPlayers } from '../../utils/similarPlayers.js';
+import { rankSimilarPlayersBothModes } from '../../utils/similarPlayers.js';
 import { playerHasAnyProp } from '../../utils/propResolution.js';
 import type {
   EdgeScorePayload,
   Player,
   PlayerPropsByDate,
-  SimilarPlayerCandidate,
   SportsbookId,
 } from '../../types.js';
 import type { PickLedgerRow } from './trackRecord.js';
@@ -1159,7 +1158,6 @@ export async function fetchSimilarCandidatesPayload({
   // Mirrors the client default so a request without the parameter behaves as
   // before rather than silently ranking a different number of comps.
   const propLimit = Math.max(12, Math.min(32, candidateLimit ?? 12));
-  const positionLimit = propLimit + 2;
   return readCached(
     buildCacheKey([
       'similar',
@@ -1190,28 +1188,15 @@ export async function fetchSimilarCandidatesPayload({
         throw new Error('[supabase] similar players: Player not found in active prop pool.');
       }
 
-      return {
-        similarCandidatesByPosition: rankSimilarPlayers({
-          player,
-          players,
-          activeTab,
-          activeSportsbook,
-          selectedGameDate: selectedGameDate ?? null,
-          mode: 'position',
-          targetOpponent: targetOpponent ?? null,
-          limit: positionLimit,
-        }) satisfies SimilarPlayerCandidate[],
-        similarCandidatesByProp: rankSimilarPlayers({
-          player,
-          players,
-          activeTab,
-          activeSportsbook,
-          selectedGameDate: selectedGameDate ?? null,
-          mode: 'prop',
-          targetOpponent: targetOpponent ?? null,
-          limit: propLimit,
-        }) satisfies SimilarPlayerCandidate[],
-      };
+      return rankSimilarPlayersBothModes({
+        player,
+        players,
+        activeTab,
+        activeSportsbook,
+        selectedGameDate: selectedGameDate ?? null,
+        targetOpponent: targetOpponent ?? null,
+        limit: propLimit,
+      });
     },
   );
 }
