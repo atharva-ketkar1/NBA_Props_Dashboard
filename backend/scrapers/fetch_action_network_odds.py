@@ -1,5 +1,4 @@
 import argparse
-import hashlib
 import json
 import logging
 import os
@@ -11,6 +10,8 @@ from zoneinfo import ZoneInfo
 
 import requests
 from dotenv import load_dotenv
+
+from utils import scrape_payload_cache
 
 load_dotenv(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), ".env"))
 
@@ -715,15 +716,7 @@ def _write_json(path: Path, payload: Dict[str, Any]) -> None:
 
 
 def _load_existing_payload(output_path: Path) -> Optional[Dict[str, Any]]:
-    if not output_path.exists():
-        return None
-    try:
-        with output_path.open("r") as handle:
-            payload = json.load(handle)
-    except Exception as exc:
-        logger.warning("Unable to load existing Action Network artifact %s: %s", output_path, exc)
-        return None
-    return payload if isinstance(payload, dict) else None
+    return scrape_payload_cache.load_existing_payload(output_path, source_label="Action Network artifact")
 
 
 def _is_existing_payload_fresh(
@@ -790,8 +783,7 @@ def _is_existing_payload_fresh(
 
 
 def _games_fingerprint(games: List[Dict[str, Any]]) -> str:
-    serialized = json.dumps(games or [], sort_keys=True, separators=(",", ":"), default=str)
-    return hashlib.sha1(serialized.encode("utf-8")).hexdigest()
+    return scrape_payload_cache.games_fingerprint(games)
 
 
 def write_current_and_archive(

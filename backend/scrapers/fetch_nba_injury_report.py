@@ -1,5 +1,4 @@
 import argparse
-import hashlib
 import io
 import json
 import logging
@@ -19,6 +18,7 @@ from pypdf import PdfReader
 import os as _hc_os, sys as _hc_sys
 _hc_sys.path.insert(0, _hc_os.path.join(_hc_os.path.dirname(_hc_os.path.abspath(__file__)), ".."))
 from utils.http_client import proxied_get  # noqa: E402  (needs the path insert above)
+from utils import scrape_payload_cache  # noqa: E402  (needs the path insert above)
 
 load_dotenv(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), ".env"))
 
@@ -973,15 +973,7 @@ def _write_json(path: Path, payload: Dict[str, Any]) -> None:
 
 
 def _load_existing_payload(output_path: Path) -> Optional[Dict[str, Any]]:
-    if not output_path.exists():
-        return None
-    try:
-        with output_path.open("r") as handle:
-            payload = json.load(handle)
-    except Exception as exc:
-        logger.warning("Unable to load existing NBA injury report artifact %s: %s", output_path, exc)
-        return None
-    return payload if isinstance(payload, dict) else None
+    return scrape_payload_cache.load_existing_payload(output_path, source_label="NBA injury report artifact")
 
 
 def _is_existing_payload_fresh(
@@ -1016,8 +1008,7 @@ def _is_existing_payload_fresh(
 
 
 def _games_fingerprint(games: Sequence[Dict[str, Any]]) -> str:
-    serialized = json.dumps(games or [], sort_keys=True, separators=(",", ":"), default=str)
-    return hashlib.sha1(serialized.encode("utf-8")).hexdigest()
+    return scrape_payload_cache.games_fingerprint(games)
 
 
 def write_current_and_archive(
