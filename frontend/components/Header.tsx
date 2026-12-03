@@ -397,11 +397,11 @@ export const Header: React.FC<HeaderProps> = ({ player, playerAvailabilityByDate
         />
 
         {/* Main Stats Row */}
-        <div className="flex flex-col md:flex-row items-start md:items-center w-full bg-bgElevation0 relative z-30 rounded-t-xl h-auto md:h-[76px] pt-1 pb-3 md:pt-0 md:pb-0 mb-0">
+        <div className="flex flex-col lg:flex-row items-start lg:items-center w-full bg-bgElevation0 relative z-30 rounded-t-xl h-auto lg:h-[76px] pt-1 pb-3 lg:pt-0 lg:pb-0 mb-0">
 
           {/* Section 1: Player Info — sizes to content, never wraps */}
-          <div className="flex items-center gap-3 px-4 h-full w-full md:w-auto md:min-w-max justify-start shrink-0">
-            <div className="relative shrink-0 w-[68px] h-[68px] md:w-[70px] md:h-[70px]">
+          <div className="flex items-center gap-3 px-4 h-full w-full lg:w-auto lg:min-w-max justify-start shrink-0">
+            <div className="relative shrink-0 w-[68px] h-[68px] lg:w-[70px] lg:h-[70px]">
               <div
                 className="w-full h-full rounded-full overflow-hidden"
                 style={gradientStyle}
@@ -558,7 +558,7 @@ export const Header: React.FC<HeaderProps> = ({ player, playerAvailabilityByDate
           </div>
 
           {/* Section 2: Hit Rate (Desktop Only) */}
-          <div className={`hidden md:flex flex-col items-center justify-center h-full border-l border-r border-white/5 w-[175px] shrink-0 transition-all duration-300 ${isFiltersOpen ? 'px-2' : 'px-3'}`}>
+          <div className={`hidden xl:flex flex-col items-center justify-center h-full border-l border-r border-white/5 w-[175px] shrink-0 transition-all duration-300 ${isFiltersOpen ? 'px-2' : 'px-3'}`}>
             <span className={`text-fgSubtle font-bold tracking-widest mb-1 whitespace-nowrap uppercase transition-all duration-300 ${isFiltersOpen ? 'text-[9px]' : 'text-[10px]'}`}>HIT RATE</span>
             {hasLine ? (
               <span
@@ -576,7 +576,7 @@ export const Header: React.FC<HeaderProps> = ({ player, playerAvailabilityByDate
           </div>
 
           {/* Section 3: Stats Grid (Desktop Only) */}
-          <div className={`hidden md:flex flex-1 h-full items-center w-full min-w-0 transition-all duration-300 ${isFiltersOpen ? 'px-2' : 'px-4'}`}>
+          <div className={`hidden xl:flex flex-1 h-full items-center w-full min-w-0 transition-all duration-300 ${isFiltersOpen ? 'px-2' : 'px-4'}`}>
             <div className={`flex items-center justify-between w-full transition-all duration-300 gap-1 lg:gap-2`}>
               {(isFiltersOpen ? statsData.slice(0, 6) : statsData).map((stat, i) => (
                 <StatItem key={stat.label} label={stat.label} value={stat.value} diff={stat.diff} isCompact={isFiltersOpen} />
@@ -586,7 +586,7 @@ export const Header: React.FC<HeaderProps> = ({ player, playerAvailabilityByDate
 
           {/* Section 4: Actions (Desktop Only) */}
           {!isFiltersOpen && (
-            <div className="hidden md:flex items-center gap-4 px-4 h-full w-full xl:w-auto justify-end shrink-0 bg-bgElevation0 relative transition-all duration-300">
+            <div className="hidden xl:flex items-center gap-4 px-4 h-full w-full xl:w-auto justify-end shrink-0 bg-bgElevation0 relative transition-all duration-300">
               <HelpCircle className="w-5 h-5 text-borderMuted cursor-pointer hover:text-neutral400 transition-colors shrink-0" onClick={() => setShowHelp(true)} />
               <div className="relative">
                 <button onClick={() => { if (onToggleFilters) onToggleFilters(); }} className="flex items-center gap-1.5 bg-bgElevation0 hover:bg-bgElevation1 border border-borderMedium hover:border-borderMuted text-white text-sm font-medium px-3 py-1.5 rounded-lg transition whitespace-nowrap">
@@ -599,13 +599,13 @@ export const Header: React.FC<HeaderProps> = ({ player, playerAvailabilityByDate
 
           {/* --- NEW: Mobile Stats Row (Mobile Only) --- */}
           {mobileView === 'graph' && (
-            <div className="flex md:hidden w-full items-center justify-between px-4 py-2 mt-1 mb-1 border-t border-white/5">
+            <div className="flex xl:hidden w-full items-center justify-between px-4 py-3 mt-2 mb-2 border-t border-white/5">
 
 
               {/* Season Avg */}
               <div className="flex flex-col items-center flex-1">
-                <span className="text-[9px] text-fgSubtle font-bold tracking-widest mb-1 whitespace-nowrap uppercase">SEASON AVG</span>
-                <span className={`font-bold text-[16px] leading-none ${(!hasLine || activeStatAverages.seasonAvg === null) ? 'text-white' : (activeStatAverages.seasonAvg >= (customLine ?? line) ? 'text-green500' : 'text-red500')}`}>
+                <span className="text-xxs text-fgSubtle font-bold tracking-widest mb-1 whitespace-nowrap uppercase">SEASON AVG</span>
+                <span className={`font-bold text-lg leading-none ${(!hasLine || activeStatAverages.seasonAvg === null) ? 'text-white' : (activeStatAverages.seasonAvg >= (customLine ?? line) ? 'text-green500' : 'text-red500')}`}>
                   {typeof activeStatAverages.seasonAvg === 'number'
                     ? activeStatAverages.seasonAvg.toFixed(1)
                     : '\u2014'}
@@ -614,24 +614,24 @@ export const Header: React.FC<HeaderProps> = ({ player, playerAvailabilityByDate
 
               {/* Graph Avg */}
               <div className="flex flex-col items-center flex-1 border-l border-r border-white/5">
-                <span className="text-[9px] text-fgSubtle font-bold tracking-widest mb-1 whitespace-nowrap uppercase">GRAPH AVG</span>
-                <span className={`font-bold text-[16px] leading-none ${(!hasLine || mobileGraphAvg == null) ? 'text-white' : (mobileGraphAvg >= (customLine ?? line) ? 'text-green500' : 'text-red500')}`}>
+                <span className="text-xxs text-fgSubtle font-bold tracking-widest mb-1 whitespace-nowrap uppercase">GRAPH AVG</span>
+                <span className={`font-bold text-lg leading-none ${(!hasLine || mobileGraphAvg == null) ? 'text-white' : (mobileGraphAvg >= (customLine ?? line) ? 'text-green500' : 'text-red500')}`}>
                   {mobileGraphAvg == null ? '\u2014' : mobileGraphAvg.toFixed(1)}
                 </span>
               </div>
 
               {/* Hit Rate */}
               <div className="flex flex-col items-center flex-1 min-w-0 px-2">
-                <span className="text-[9px] text-fgSubtle font-bold tracking-widest mb-1 whitespace-nowrap uppercase">HIT RATE</span>
+                <span className="text-xxs text-fgSubtle font-bold tracking-widest mb-1 whitespace-nowrap uppercase">HIT RATE</span>
                 {hasLine ? (
                   <div
                     title={`Over hit rate vs ${formatBreakEvenLabel(odds?.over)}`}
-                    className={`font-bold text-[15px] tracking-tight leading-none flex items-baseline gap-0.5 ${hitRateToneClass(parseFloat(mobileHitRateInfo?.rate || '0'), odds?.over)}`}
+                    className={`font-bold text-lg tracking-tight leading-none flex items-baseline gap-0.5 ${hitRateToneClass(parseFloat(mobileHitRateInfo?.rate || '0'), odds?.over)}`}
                   >
-                    {mobileHitRateInfo?.rate}%<span className="text-[12px] opacity-90 font-semibold">({mobileHitRateInfo?.hits}/{mobileHitRateInfo?.gamesShown})</span>
+                    {mobileHitRateInfo?.rate}%<span className="text-xs opacity-90 font-semibold">({mobileHitRateInfo?.hits}/{mobileHitRateInfo?.gamesShown})</span>
                   </div>
                 ) : (
-                  <span className="font-bold text-borderMedium leading-none text-[16px]">--.--%</span>
+                  <span className="font-bold text-borderMedium leading-none text-lg">--.--%</span>
                 )}
               </div>
 
@@ -641,7 +641,7 @@ export const Header: React.FC<HeaderProps> = ({ player, playerAvailabilityByDate
 
         {/* Line Movement Strip — below stats row, full-width */}
         {activeSportsbook === 'pp' && hasLine && (
-          <div className="hidden md:flex items-center gap-4 px-4 py-1.5 bg-bgElevation0/60">
+          <div className="hidden lg:flex items-center gap-4 px-4 py-1.5 bg-bgElevation0/60">
             <span className="text-[9px] font-bold uppercase tracking-widest text-fgSubtle shrink-0 opacity-70">Line Movement</span>
             <div className="flex-1 min-w-0 text-[11px] text-fgSubtle">
               PrizePicks line movement is unavailable in v1.
@@ -649,7 +649,7 @@ export const Header: React.FC<HeaderProps> = ({ player, playerAvailabilityByDate
           </div>
         )}
         {activeSportsbook !== 'pp' && player?.intraday_movements && player.intraday_movements.length > 0 && hasLine && (
-          <div className="hidden md:flex items-center gap-4 px-4 py-1.5 bg-bgElevation0/60">
+          <div className="hidden lg:flex items-center gap-4 px-4 py-1.5 bg-bgElevation0/60">
             <span className="text-[9px] font-bold uppercase tracking-widest text-fgSubtle shrink-0 opacity-70">Line Movement</span>
             <div className="flex-1 min-w-0">
               <LineMovementSparkline

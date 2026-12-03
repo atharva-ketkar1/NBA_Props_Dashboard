@@ -683,9 +683,9 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 transform transition-transform duration-300 ease-in-out
                 ${isOpen ? 'translate-x-0' : '-translate-x-full'}
 
-                lg:static lg:inset-auto lg:translate-x-0 
+                lg:static lg:inset-auto lg:translate-x-0
                 lg:flex lg:flex-col lg:z-0
-                lg:sticky lg:top-4 lg:h-[calc(100vh-5rem)] lg:self-start lg:shrink-0 lg:min-w-[300px] lg:basis-[300px]
+                lg:sticky lg:top-4 2xl:top-6 lg:h-[calc(100vh-5rem)] lg:self-start lg:shrink-0 lg:min-w-[300px] lg:basis-[300px] 2xl:min-w-[340px] 2xl:basis-[340px]
 
                 flex flex-col gap-3 p-4
             `}>
