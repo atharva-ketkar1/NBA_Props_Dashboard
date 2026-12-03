@@ -23,6 +23,7 @@ sys.path.append(str(BACKEND_DIR / "prop_modeling"))
 # Import the EnrichmentData logic that builds the row initially
 from build_regression_dataset import (
     EnrichmentData,
+    _aggregate_vacancy_stats_from_player_priors,
     _build_history,
     _build_key_teammate_onoff_features,
     _build_minutes_row,
@@ -800,6 +801,44 @@ class MLPredictor:
                 skipped_non_actionable_reports,
             )
 
+    def _get_live_team_vacancy_features_for_player(
+        self,
+        team_abbr: str,
+        target_date: Any,
+        player_id: Any,
+        target_pos_group: str,
+    ) -> Tuple[Dict[str, float], Dict[str, float]]:
+        """team_vacancy_stats / same_pos_vacancy_stats for one player's row.
+
+        `live_team_vacancy_stats` is one aggregate per (team, date) shared by
+        every player on that team -- cheap, and correct for anyone who is
+        actually active. But a Questionable subject can appear in their own
+        team's missing-player list (built from the pregame report, not from
+        who actually played), so the cached aggregate can include the
+        subject's own usage/minutes. Training never hits this because
+        "missing" there means "box score shows MIN==0," which can't include
+        the row's own subject. Re-aggregate with the subject excluded, same
+        as build_regression_dataset.py's minutes-model feature builder does
+        for the identical cache.
+        """
+        missing_priors = self.live_missing_player_priors.get((team_abbr, target_date), {})
+        player_key = str(player_id)
+        if player_key not in missing_priors:
+            team_stats = self.live_team_vacancy_stats.get((team_abbr, target_date)) or make_team_vacancy_stats()
+            same_pos_stats = self.live_same_pos_vacancy_stats.get(
+                (team_abbr, target_date, target_pos_group)
+            ) or make_same_pos_vacancy_stats()
+            return team_stats, same_pos_stats
+
+        other_missing_priors = {
+            pid: priors for pid, priors in missing_priors.items() if pid != player_key
+        }
+        team_stats, same_pos_stats_by_group = _aggregate_vacancy_stats_from_player_priors(
+            other_missing_priors
+        )
+        same_pos_stats = same_pos_stats_by_group.get(target_pos_group, make_same_pos_vacancy_stats())
+        return team_stats, same_pos_stats
+
     def live_injury_status(
         self,
         player_id: Any,
@@ -1289,8 +1328,9 @@ class MLPredictor:
             if self.enrichment
             else normalize_position_group(player_info.get("position"))
         )
-        team_vacancy_stats = self.live_team_vacancy_stats.get((team_abbr, target_date))
-        same_pos_vacancy_stats = self.live_same_pos_vacancy_stats.get((team_abbr, target_date, target_pos_group))
+        team_vacancy_stats, same_pos_vacancy_stats = self._get_live_team_vacancy_features_for_player(
+            team_abbr, target_date, player_id, target_pos_group
+        )
         teammate_onoff_stats = _build_key_teammate_onoff_features(
             player_history,
             len(player_history) - 1,
