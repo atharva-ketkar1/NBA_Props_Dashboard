@@ -955,7 +955,11 @@ function App() {
         return;
       }
 
-      if (event.altKey && event.shiftKey && event.key.toLowerCase() === 'o') {
+      // `event.code` (physical key position), not `event.key` (the character
+      // produced): on a Mac, Option remaps the character itself -- Option+
+      // Shift+O reports event.key as "Ø", not "o" -- so checking `key` here
+      // silently never matched on Mac keyboards.
+      if (event.altKey && event.shiftKey && event.code === 'KeyO') {
         event.preventDefault();
         setIsTrackRecordOpen((prev) => !prev);
       }
