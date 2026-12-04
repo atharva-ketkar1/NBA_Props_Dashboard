@@ -6,7 +6,7 @@ import type {
   SimilarPlayersSummary,
   SportsbookId,
 } from '../types.js';
-import { getSportsbookProp, playerHasSportsbookPropForDate } from './propResolution.js';
+import { getSportsbookProp } from './propResolution.js';
 
 type SupportedSportsbook = SportsbookId;
 type PositionBucket = 'guard' | 'wing' | 'big' | 'unknown';
@@ -775,12 +775,18 @@ export function rankSimilarPlayers({
       // panel rather than degrade it; see getOpponentsFaced.
       return faced === null || faced.has(normalizedOpponent);
     })
-    .filter((candidate) => mode === 'position' || playerHasSportsbookPropForDate(
-      candidate,
-      context.propKey!,
-      activeSportsbook,
-      selectedGameDate,
-    ))
+    // Used to require playerHasSportsbookPropForDate(candidate, ..., selectedGameDate)
+    // here -- a candidate needed a price dated to the TARGET's own game night.
+    // That's wrong for this panel: the point is "similar players, and what did
+    // they do against this opponent", not "similar players who happen to play
+    // the same night I do". A comp whose own game falls on a different date
+    // was being dropped even when they were the best archetype match -- for
+    // Paul George (BOS, vs DET on a Saturday) it cut the real pool (Jaylen
+    // Brown, LeBron, Julian Champagnie, etc., all correctly in `position`
+    // mode's results) down to the 4 players whose own team also played that
+    // Saturday. `prop` mode still wants a price to score `lineGap` against --
+    // see the `candidateLine === null` check below -- it just no longer has to
+    // be dated to tonight.
     // Hard filter, `position` mode only -- see MIN_ROLE_RATIO_FOR_COMP.
     .filter((candidate) => {
       if (mode !== 'position') return true;
@@ -791,7 +797,12 @@ export function rankSimilarPlayers({
       return ratio >= MIN_ROLE_RATIO_FOR_COMP && ratio <= 1 / MIN_ROLE_RATIO_FOR_COMP;
     })
     .map((candidate) => {
-      const candidateProp = getSportsbookProp(candidate, context.propKey!, activeSportsbook, selectedGameDate);
+      // No gameDate: the candidate's own nearest posted price, not one forced
+      // onto the target's calendar date -- see the note above the opponent
+      // filters. `getSportsbookProp` with no date falls back to the
+      // earliest dated entry (propResolution.ts sorts them), i.e. whichever
+      // of the candidate's own upcoming games is soonest.
+      const candidateProp = getSportsbookProp(candidate, context.propKey!, activeSportsbook, null);
       const candidateLine = toNumber(candidateProp?.prop?.line);
       if (mode === 'prop' && candidateLine === null) return null;
 
