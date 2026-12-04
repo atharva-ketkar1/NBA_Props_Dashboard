@@ -141,14 +141,26 @@ function positionsAreCompatible(selectedPosition?: string, candidatePosition?: s
   const candidateTokens = getPositionTokens(candidatePosition);
   if (!selectedTokens.length || !candidateTokens.length) return false;
 
-  if (selectedTokens.some((token) => candidateTokens.includes(token))) {
-    return true;
-  }
-
   const selectedFamilies = getPositionFamilies(selectedPosition);
   const candidateFamilies = getPositionFamilies(candidatePosition);
   if (!selectedFamilies.size || !candidateFamilies.size) {
     return false;
+  }
+
+  // Big is a hard boundary, not just another family to overlap on. A combo
+  // listing like "C-F" shares the token "F" with a pure wing like George's
+  // "F", so the old token-overlap check below let Embiid, Wembanyama and
+  // Okongwu through as "By Position" comps for Paul George -- they are all
+  // "F-C"/"C-F" listings, fundamentally centers, not wings who occasionally
+  // slide to the 4. Guard/wing combo listings (Vassell "G-F", Keldon Johnson
+  // "F-G") are correctly kept: neither side involves "big", so they fall
+  // through to the ordinary shared-token-or-family check below.
+  if (selectedFamilies.has('big') !== candidateFamilies.has('big')) {
+    return false;
+  }
+
+  if (selectedTokens.some((token) => candidateTokens.includes(token))) {
+    return true;
   }
 
   return Array.from(selectedFamilies).some((family) => candidateFamilies.has(family));
