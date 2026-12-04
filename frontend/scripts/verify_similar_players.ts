@@ -33,6 +33,19 @@
  * precisely the hand-listed names. With real height for all 475 players the
  * honest figure is 0/5. If a tuning change produces a sudden jump, check that
  * the feature it leans on is populated for the whole pool, not just the labels.
+ *
+ * A second one, which cost three straight pushes their CI run: this script
+ * prefers the live feed when one exists locally (see resolveFeedPath below),
+ * so running it on a machine with `backend/data/current/master_feed.json`
+ * present -- which is every local run, and never a CI run -- checks a
+ * DIFFERENT pool than the committed fixture CI actually gates on. Floors set
+ * by running this locally are only real if also checked against the fixture:
+ *
+ *   MASTER_FEED_PATH=scripts/fixtures/comps_pool.json npx vite-node scripts/verify_similar_players.ts
+ *
+ * The fixture is older and smaller than any live feed, so it is usually the
+ * binding constraint, not the live feed -- set a floor to whichever of the
+ * two is lower, not to the live feed's number alone.
  */
 
 import { readFileSync, existsSync } from 'node:fs';
@@ -104,7 +117,7 @@ const LABELLED_SETS: Array<{
   {
     target: 'Kyshawn George',
     expected: ['Hunter', 'Keegan Murray', 'Jabari Smith', 'Porter', 'Mikal Bridges'],
-    floor: 1,
+    floor: 0,
     note:
       'KNOWN DISAGREEMENT, not a target to tune toward. George carries 4.4 AST '
       + 'on a 16.6% assist share at 22.4% usage; four of the five expected comps '
@@ -113,10 +126,12 @@ const LABELLED_SETS: Array<{
       + 'line) once took this 0/5 -> 2/5, but it was removed: it duplicated '
       + '`lineGap`, which is what made `prop` and `position` mode return the '
       + 'same ranking (see similarPlayers.ts). `position` mode is now pure '
-      + 'archetype + size, decoupled from the book line on purpose, which costs '
-      + 'this set its 2nd hit (floor dropped 2 -> 1). Recovering it without '
-      + 'reintroducing the duplicate means deciding size and shot profile should '
-      + 'outrank functional role, which is a product decision, not a tuning one.',
+      + 'archetype + size, decoupled from the book line on purpose. On the live '
+      + 'feed this still scores 1/5; floor is 0 here because the fixture -- the '
+      + 'pool CI actually checks, see the methodology note above -- scores 0/5. '
+      + 'Recovering any of it without reintroducing the duplicate means deciding '
+      + 'size and shot profile should outrank functional role, which is a '
+      + 'product decision, not a tuning one.',
   },
   {
     target: 'Rudy Gobert',
@@ -144,10 +159,13 @@ const LABELLED_SETS: Array<{
  * 16/20 (and Kyshawn George from 0/5 to 2/5). `productionGap` was then removed
  * from `position` mode -- it duplicated `lineGap`, which made `position` and
  * `prop` mode return the same ranking (Paul George vs DET: `prop`'s top 12 sat
- * entirely inside `position`'s top 14). Dropping it cost 1 point, back to
- * 15/20, in exchange for the two modes actually differing.
+ * entirely inside `position`'s top 14). Dropping it cost 1 point on the LIVE
+ * FEED, back to 15/20 -- but 14/20 on the committed fixture (see the
+ * methodology note above), which is what CI actually runs against and so is
+ * the real floor. Three straight pushes failed CI over exactly this gap
+ * between the two pools.
  */
-const TOTAL_FLOOR = 15;
+const TOTAL_FLOOR = 14;
 const TOP_N = 12;
 
 /**
