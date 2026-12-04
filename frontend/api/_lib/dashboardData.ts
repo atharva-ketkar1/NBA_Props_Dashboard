@@ -41,7 +41,16 @@ const MAX_UPCOMING_PROP_DAYS = Math.min(
   Math.max(1, getServerNumberEnv('DASHBOARD_MAX_UPCOMING_PROP_DAYS', DEFAULT_MAX_UPCOMING_PROP_DAYS)),
 );
 const DEFAULT_BOOTSTRAP_PROP_DAYS = MAX_UPCOMING_PROP_DAYS;
-const DEFAULT_SIMILAR_PROP_DAYS = Math.min(2, MAX_UPCOMING_PROP_DAYS);
+// Was `Math.min(2, MAX_UPCOMING_PROP_DAYS)`. The similar-players candidate
+// pool is built from whoever has a prop within this window (see
+// fetchSimilarCandidatesPayload), so 2 days meant "similar players" could
+// only ever be players whose own team happened to play within the next day
+// or two of the target's game -- for Paul George (BOS, playing DET on a
+// Saturday) that was exactly 4 players leaguewide, all Memphis, because
+// Memphis also played that Saturday. Matching bootstrap's full window fixes
+// the pool size; it costs an extra prop-rows fetch, not an extra request,
+// since fetchAllPlayerPropsForDates caches by its date list.
+const DEFAULT_SIMILAR_PROP_DAYS = MAX_UPCOMING_PROP_DAYS;
 const DEFAULT_PLAYERS_CACHE_MS = 60_000;
 const DEFAULT_PROPS_CACHE_MS = 30_000;
 const DEFAULT_GAMES_CACHE_MS = 60_000;
@@ -1173,7 +1182,20 @@ export async function fetchSimilarCandidatesPayload({
     SIMILAR_CACHE_MS,
     async () => {
       const today = getDashboardDate();
-      const propDates = selectedGameDate ? [selectedGameDate] : buildFutureDates(today, SIMILAR_PROP_DAYS);
+      // Always fetch the broad window, and union the target's own date into it
+      // rather than collapsing to it. `propDates` builds BOTH the per-player
+      // price lookups below AND, through `playerHasAnyProp`, the entire
+      // candidate pool every mode ranks from -- collapsing it to a single
+      // date silently restricts "similar players" to "players who happen to
+      // play that same night", which has nothing to do with being a good
+      // comp. Measured: for Paul George (BOS, plays DET on a Saturday), this
+      // left exactly 4 total candidates -- every Memphis player, because
+      // Memphis also had a game that Saturday -- regardless of mode, since
+      // neither mode's scoring ever got a wider pool to choose from.
+      const windowDates = buildFutureDates(today, SIMILAR_PROP_DAYS);
+      const propDates = selectedGameDate && !windowDates.includes(selectedGameDate)
+        ? [...windowDates, selectedGameDate]
+        : windowDates;
 
       const [playersRows, propsRows] = await Promise.all([
         fetchPlayers(PLAYER_SIMILAR_SELECT, { currentRosterOnly: true }),
