@@ -276,6 +276,23 @@ function per36(stats: Record<string, unknown>, key: string, minutes: number) {
 const MIN_MINUTES_FOR_COMP = 12;
 const MIN_GAMES_FOR_COMP = 5;
 
+/**
+ * Role-size gate for `position` mode only.
+ *
+ * `position` mode scores purely on archetype + size -- see the note at its
+ * similarityScore below -- and per-36 rates are deliberately role-size
+ * independent, so nothing in that score can tell a 16-minute reserve from a
+ * 34-minute starter who happens to shoot the same way. A candidate's own
+ * minutes have to stay within a band of the target's, or a bench player with
+ * a matching per-36 shape becomes eligible to rank above real comps (this is
+ * what produced Isaiah Stewart, Kris Murray and Taylor Hendricks -- all
+ * 16-18 MIN -- as top comps for a 34-minute Paul George). 0.4 means a comp
+ * needs at least 40% of the target's minutes (and the target at least 40% of
+ * theirs, so the gate is symmetric); `prop` mode needs no equivalent because
+ * `lineGap` already anchors it to the book's own read of role size.
+ */
+const MIN_ROLE_RATIO_FOR_COMP = 0.4;
+
 export function isEligibleComp(player: Player) {
   const stats = (player.stats ?? {}) as Record<string, unknown>;
   const minutes = toNumber(stats.MIN) ?? 0;
@@ -764,6 +781,15 @@ export function rankSimilarPlayers({
       activeSportsbook,
       selectedGameDate,
     ))
+    // Hard filter, `position` mode only -- see MIN_ROLE_RATIO_FOR_COMP.
+    .filter((candidate) => {
+      if (mode !== 'position') return true;
+      const candidateMinutes = toNumber((candidate.stats as Record<string, unknown>)?.MIN) ?? 0;
+      const targetMinutes = toNumber((player.stats as Record<string, unknown>)?.MIN) ?? 0;
+      if (targetMinutes <= 0 || candidateMinutes <= 0) return true;
+      const ratio = candidateMinutes / targetMinutes;
+      return ratio >= MIN_ROLE_RATIO_FOR_COMP && ratio <= 1 / MIN_ROLE_RATIO_FOR_COMP;
+    })
     .map((candidate) => {
       const candidateProp = getSportsbookProp(candidate, context.propKey!, activeSportsbook, selectedGameDate);
       const candidateLine = toNumber(candidateProp?.prop?.line);
@@ -779,50 +805,28 @@ export function rankSimilarPlayers({
         ? normalizedDistance(candidatePrimary, selectedPrimary)
         : normalizedDistance(candidateLine, selectedLine);
 
-      // Role prominence, as a first-class term rather than one feature of ~33.
+      // `position` mode used to add a `productionGap` term here -- role
+      // prominence, sized against positionDistance, meant to stop a low-role
+      // player with a matching per-36 shape from outranking a genuine hub
+      // (originally: Hartenstein and Mamukelashvili outranking real bigs for
+      // Sengun). The problem: `productionGap` was computed from the SAME book
+      // line `lineGap` already is (per-36 scoring only as its fallback), so on
+      // a real slate `position` and `prop` summed two positively-weighted
+      // copies of the same rank-ordered number and landed on the same order
+      // regardless of the coefficients -- measured for Paul George vs DET,
+      // `prop`'s top 12 sat entirely inside `position`'s top 14, with 7 of the
+      // first 8 identical. Squaring it did not fix that; it rescaled the
+      // duplicate, it didn't remove it.
       //
-      // The archetype vector is deliberately scale-free, which is what stopped
-      // the old ranking from just returning "players who score about the same".
-      // Taken to its conclusion though, it made a 22-minute backup centre with
-      // the same per-36 shape look like a comp for a 25.6%-usage offensive hub:
-      // for Sengun (21.5 line) the top eight included Hartenstein (14.3% usage),
-      // Mamukelashvili (8.5 line) and Aday Mara (6.5 line). Those rows tell you
-      // nothing about how a defence handles a primary option.
-      //
-      // Raising the `usage` feature weight does not fix it -- one feature out of
-      // thirty-three is ~7% of the distance however it is weighted, which is why
-      // this is a separate term sized against positionDistance instead.
-      //
-      // The book's line is the best single summary of expected production when
-      // both players have one; per-36 scoring is the fallback so this still
-      // works in `position` mode with no prop quoted. Deliberately modest: it
-      // should separate a hub from a backup, not re-sort the list by points.
-      const productionDistance = candidateLine !== null && selectedLine !== null
-        ? normalizedDistance(candidateLine, selectedLine)
-        : normalizedDistance(
-          getStatValue(candidate.stats, 'PTS'), getStatValue(player.stats, 'PTS'));
-      // Squared, not linear. `productionDistance` is *exactly* `lineGap`'s
-      // value whenever both players are priced -- the same book-line gap
-      // `prop` mode scores on its own, differently-weighted term. On a real
-      // slate, archetype-similar players tend to carry archetype-similar
-      // lines too, so two positively-weighted sums of the same rank-ordered
-      // pair of numbers land on the *same order* no matter what the two
-      // coefficients are -- measured on Sengun's own candidate pool, `position`
-      // and `prop` returned an identical top-11. Squaring breaks that: it is
-      // not an affine rescaling of the linear version, so it reshapes the
-      // comparison instead of just relabeling it, while still growing fastest
-      // exactly where this term is supposed to bite -- a genuine hub-vs-backup
-      // gap (Hartenstein/Mamukelashvili-sized, ~0.4+) -- rather than among
-      // comps already close in production.
-      const productionGap = productionDistance ** 2;
-
+      // `position` mode is now pure archetype + size, matching what the panel
+      // already tells the user it does ("independent of how much they
+      // score"). The role-prominence problem `productionGap` was solving is
+      // handled above instead, as a minutes-ratio eligibility gate
+      // (MIN_ROLE_RATIO_FOR_COMP) -- a low-role player simply cannot BE a comp
+      // for a starter in this mode, so nothing needs to out-rank it with a
+      // scored term.
       const similarityScore = mode === 'position'
-        ? archetypeDistance
-          + (positionDistance * 0.25)
-          // 1.35 keeps the same ~0.60 contribution as the pre-squaring
-          // weight at the plateau's measured midpoint (productionDistance
-          // ~0.65 on the labelled sets): 0.65^2 * 1.35 ~= 0.65 * 0.60.
-          + (productionGap * 1.35)
+        ? archetypeDistance + (positionDistance * 0.25)
         : (archetypeDistance * 0.70)
           + (lineGap * 0.20)
           + (positionDistance * 0.10);

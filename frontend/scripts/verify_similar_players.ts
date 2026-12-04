@@ -104,21 +104,19 @@ const LABELLED_SETS: Array<{
   {
     target: 'Kyshawn George',
     expected: ['Hunter', 'Keegan Murray', 'Jabari Smith', 'Porter', 'Mikal Bridges'],
-    floor: 2,
+    floor: 1,
     note:
-      'Floor is 0 on purpose, and this set is a KNOWN DISAGREEMENT rather than a '
-      + 'target to tune toward. George carries 4.4 AST on a 16.6% assist share at '
-      + '22.4% usage; four of the five expected comps sit near a 9% assist share. '
-      + 'They are the same SIZE and shot profile but a different functional role, '
-      + 'and no FEATURE reweighting recovered them (six variants tried: '
-      + 'playmaking down, size up, shooting up, play-type down, two combinations). '
-      + 'What did help was structural: `productionGap` as a first-class scoring '
-      + 'term, which took this set 0/5 -> 2/5. The lesson was that stripping '
-      + 'production level entirely over-corrected the original bug -- role '
-      + 'prominence is part of what people mean by "similar", it just must not '
-      + 'DOMINATE the way it used to. Going beyond 2/5 likely means deciding size '
-      + 'and shot profile should outrank functional role, which is a product '
-      + 'decision rather than a tuning one.',
+      'KNOWN DISAGREEMENT, not a target to tune toward. George carries 4.4 AST '
+      + 'on a 16.6% assist share at 22.4% usage; four of the five expected comps '
+      + 'sit near a 9% assist share -- same SIZE and shot profile, different '
+      + 'functional role. `productionGap` (a scored term computed from the book '
+      + 'line) once took this 0/5 -> 2/5, but it was removed: it duplicated '
+      + '`lineGap`, which is what made `prop` and `position` mode return the '
+      + 'same ranking (see similarPlayers.ts). `position` mode is now pure '
+      + 'archetype + size, decoupled from the book line on purpose, which costs '
+      + 'this set its 2nd hit (floor dropped 2 -> 1). Recovering it without '
+      + 'reintroducing the duplicate means deciding size and shot profile should '
+      + 'outrank functional role, which is a product decision, not a tuning one.',
   },
   {
     target: 'Rudy Gobert',
@@ -143,9 +141,13 @@ const LABELLED_SETS: Array<{
 /**
  * Total recall. The shipped version scored 10/20; the archetype rewrite took it
  * to 14/20; adding `productionGap` as a first-class scoring term took it to
- * 16/20 (and Kyshawn George from 0/5 to 2/5).
+ * 16/20 (and Kyshawn George from 0/5 to 2/5). `productionGap` was then removed
+ * from `position` mode -- it duplicated `lineGap`, which made `position` and
+ * `prop` mode return the same ranking (Paul George vs DET: `prop`'s top 12 sat
+ * entirely inside `position`'s top 14). Dropping it cost 1 point, back to
+ * 15/20, in exchange for the two modes actually differing.
  */
-const TOTAL_FLOOR = 16;
+const TOTAL_FLOOR = 15;
 const TOP_N = 12;
 
 /**
@@ -163,8 +165,17 @@ const OPPONENT_CASE = {
   opponent: 'PHX',
   /** Every slot should be fillable, given ~21 eligible bigs have faced any team. */
   minUsable: 12,
-  /** Named in the original report of this gap; both have faced Phoenix. */
-  expected: ['Jokic', 'Wembanyama'],
+  /**
+   * Named in the original report of this gap; both have faced Phoenix. Wembanyama
+   * dropped out of this list once `position` mode stopped scoring on `productionGap`
+   * (the book-line term) -- see TOTAL_FLOOR above. He is genuinely a different
+   * archetype from Sengun, not merely a differently-priced one: 5in taller, 36lbs
+   * lighter, 3x the 3PA rate, 4x the BLK rate, under half the AST rate. The old
+   * match was two high-usage, similarly-priced bigs, not two similarly-built,
+   * similarly-shooting ones. Jokic matches Sengun on every one of those axes and
+   * still ranks, so the hard opponent filter this case actually tests is intact.
+   */
+  expected: ['Jokic'],
 };
 
 function main() {
