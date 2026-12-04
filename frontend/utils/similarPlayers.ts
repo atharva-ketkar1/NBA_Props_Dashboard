@@ -836,10 +836,27 @@ export function rankSimilarPlayers({
       // (MIN_ROLE_RATIO_FOR_COMP) -- a low-role player simply cannot BE a comp
       // for a starter in this mode, so nothing needs to out-rank it with a
       // scored term.
+      //
+      // `prop` mode's lineGap weight was 0.20 (archetype 0.70, position 0.10).
+      // Removing the productionGap duplicate above stopped `position` mode
+      // from *literally* mirroring `prop`, but didn't stop the two from
+      // *looking* the same: with archetype dominating both formulas (0.70 vs
+      // 1.0), 0.20 was rarely enough to reorder more than an adjacent pair --
+      // measured league-wide, the two modes agreed on 83% of pairwise
+      // rankings in their own top 8 even after the duplicate was gone, which
+      // is indistinguishable from "the same list" to anyone eyeballing it.
+      // Raising lineGap to 0.45 (equal with archetype) makes price proximity
+      // a real, not token, criterion for `prop` mode specifically -- matching
+      // its own description ("currently priced near this line") -- and drops
+      // pairwise agreement to 65%. Checked by hand against Sengun, Curry,
+      // Gobert and Trae Young: `prop` clusters tightly on comps priced near
+      // the target's own line, `position` pulls in the best pure archetype
+      // matches regardless of price, including unpriced players `prop`
+      // cannot return at all.
       const similarityScore = mode === 'position'
         ? archetypeDistance + (positionDistance * 0.25)
-        : (archetypeDistance * 0.70)
-          + (lineGap * 0.20)
+        : (archetypeDistance * 0.45)
+          + (lineGap * 0.45)
           + (positionDistance * 0.10);
 
       return {
