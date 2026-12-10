@@ -390,8 +390,16 @@ def run_odds_update(
         archived_pp_rows, archived_pp_dates = [], 0
 
     if df_dk.empty and df_fd.empty and df_pp.empty and not archived_pp_rows:
+        # Both books can legitimately have nothing posted yet this early relative to
+        # tip (DK's board answers every category with zero props, FD's early-stop
+        # heuristic sees no props on the games it checked) -- that's an absence of
+        # upstream data, not a failed sync, and the next intraday refresh picks it up
+        # once lines are posted. Treating it as a sync failure burned the daily
+        # pipeline's whole MAX_PIPELINE_FAILURES_PER_DAY retry budget on 2026-12-09
+        # chasing a 6-7am run that no amount of retrying would fix, and kept
+        # job:pipeline / sync:supabase_props "broken" for the rest of the day.
         logger.warning("All sportsbook CSVs are empty — nothing to upsert.")
-        return False
+        return True
 
     # --- Build upsert rows ---
     rows = []
