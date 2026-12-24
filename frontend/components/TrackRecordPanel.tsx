@@ -327,8 +327,23 @@ export const TrackRecordPanel: React.FC<TrackRecordPanelProps> = ({ isOpen, onCl
     try {
       const data = await fetchTrackRecord(token, activeFilters);
       setSummary(data);
-    } catch {
-      setLoadError('Could not load the track record.');
+    } catch (error) {
+      // Clear the token on a rejected one, or the panel is stuck until a page reload:
+      // the effect re-fires with the same dead token and the unlock form never returns,
+      // because it is gated on operatorToken being null. This fires on every natural
+      // 10-minute expiry, not only when API_SIGNING_SECRET is rotated.
+      //
+      // 404, not 403: /api/track-record answers every failure with notFound()
+      // (track-record.ts:23) so an outsider cannot tell the panel exists. That makes a
+      // rejected token indistinguishable from a rate limit here, so a throttled request
+      // also drops back to the unlock form -- the alternative is being stuck forever,
+      // and the route is deliberately built not to tell us which it was.
+      if (error instanceof Error && error.message.includes('[network] 404')) {
+        setOperatorToken(null);
+        setLoadError('Session expired. Unlock again to continue.');
+      } else {
+        setLoadError('Could not load the track record.');
+      }
     } finally {
       setIsLoading(false);
     }

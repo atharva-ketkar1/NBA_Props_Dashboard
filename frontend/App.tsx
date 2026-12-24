@@ -1505,6 +1505,31 @@ function App() {
     return access;
   };
 
+  // A token can be rejected while still looking valid by the clock: this cache keys on
+  // player and season, not on the signing secret, so rotating API_SIGNING_SECRET
+  // invalidates every outstanding token server-side while the cache keeps serving them.
+  // Without a retry the detail panel opens empty -- the rejection is only console.error'd
+  // -- and stays that way until the entry expires, up to the 10-minute TTL. Drop the
+  // entry and mint once more. Scoped to 403 so a real outage is not retried into a
+  // double load.
+  const withPlayerAccess = async <T,>(
+    playerId: number,
+    archiveSeason: string | null,
+    run: (access: { archiveToken: string | null; expiresAt: number; playerToken: string }) => Promise<T>,
+  ): Promise<T> => {
+    try {
+      return await run(await ensurePlayerAccess(playerId, archiveSeason));
+    } catch (error) {
+      const isForbidden = error instanceof Error && error.message.includes('[network] 403');
+      if (!isForbidden) {
+        throw error;
+      }
+
+      accessCacheRef.current.delete(`${playerId}:${archiveSeason ?? ''}`);
+      return run(await ensurePlayerAccess(playerId, archiveSeason));
+    }
+  };
+
   const ensurePlayerDetailLoaded = async (playerId: number) => {
     const cachedPlayer = rawDataRef.current.find((player) => player.id === playerId);
     if (hasLoadedPlayerDetail(cachedPlayer)) {
@@ -1516,8 +1541,7 @@ function App() {
       return existingRequest;
     }
 
-    const request = ensurePlayerAccess(playerId)
-      .then((access) => fetchDashboardPlayer(access.playerToken))
+    const request = withPlayerAccess(playerId, null, (access) => fetchDashboardPlayer(access.playerToken))
       .then(({ detail, historicalOddsRows, priorSeason }) => {
         const historicalOddsMap = buildHistoricalOddsMap(playerId, historicalOddsRows);
 
@@ -1554,14 +1578,13 @@ function App() {
       return existingRequest;
     }
 
-    const request = ensurePlayerAccess(playerId, season)
-      .then((access) => {
-        if (!access.archiveToken) {
-          throw new Error('Missing archive access token.');
-        }
+    const request = withPlayerAccess(playerId, season, (access) => {
+      if (!access.archiveToken) {
+        throw new Error('Missing archive access token.');
+      }
 
-        return fetchDashboardArchive(access.archiveToken);
-      })
+      return fetchDashboardArchive(access.archiveToken);
+    })
       .then(({ gameLog, injuryReportsByDate, injuryCoverage }) => {
         setArchiveGameLogs(prev => ({
           ...prev,
