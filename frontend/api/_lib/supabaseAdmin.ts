@@ -135,18 +135,24 @@ async function fetchWithDeadline(input: RequestInfo | URL, init?: RequestInit) {
 
 export function getSupabaseAdmin() {
   if (!globalThis.__propsmadnessSupabaseAdmin) {
-    const url = getOptionalEnv('SUPABASE_URL') || getOptionalEnv('VITE_SUPABASE_URL');
+    // Deliberately no VITE_SUPABASE_ANON_KEY fallback. It used to be the last
+    // resort here, which meant a missing service key degraded silently: the API
+    // kept serving on the anon role instead of failing, and it only worked because
+    // 20260321_public_dashboard_readonly_rls.sql granted anon select on every
+    // table. 20261223_revoke_anon_read.sql removes those grants, so the fallback
+    // would now fail at the first query instead of at client construction --
+    // further from the cause. Fail here. Do not re-add it.
+    const url = getOptionalEnv('SUPABASE_URL');
     const key = getOptionalEnv('SUPABASE_SERVICE_ROLE_KEY')
       || getOptionalEnv('SUPABASE_SERVICE_KEY')
-      || getOptionalEnv('SUPABASE_SECRET_KEY')
-      || getOptionalEnv('VITE_SUPABASE_ANON_KEY');
+      || getOptionalEnv('SUPABASE_SECRET_KEY');
 
     if (!url) {
-      throw new Error('Missing SUPABASE_URL or VITE_SUPABASE_URL.');
+      throw new Error('Missing SUPABASE_URL.');
     }
 
     if (!key) {
-      throw new Error('Missing SUPABASE_SECRET_KEY, SUPABASE_SERVICE_ROLE_KEY, SUPABASE_SERVICE_KEY, or VITE_SUPABASE_ANON_KEY.');
+      throw new Error('Missing SUPABASE_SECRET_KEY, SUPABASE_SERVICE_ROLE_KEY, or SUPABASE_SERVICE_KEY.');
     }
 
     globalThis.__propsmadnessSupabaseAdmin = createClient(url, key, {

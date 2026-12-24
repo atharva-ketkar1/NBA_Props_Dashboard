@@ -319,9 +319,26 @@ SUPABASE_SECRET_KEY=...
 # or
 SUPABASE_SERVICE_ROLE_KEY=...
 
+# Signs the short-lived access tokens that /api/player, /api/archive and
+# /api/track-record require (10-minute TTL, see api/_lib/access.ts). Falls back to
+# the Supabase key when unset, which works but reuses one secret for two jobs and
+# means rotating the database credential silently invalidates every live token.
+# Set it explicitly. Changing it logs everyone out once, bounded by the TTL.
+API_SIGNING_SECRET=...
+
+# Passphrase gating the operator track-record panel. Without it /api/operator-access
+# returns 404 and the panel is unreachable -- leaving it unset disables the feature
+# rather than exposing it.
+OPERATOR_ACCESS_SECRET=...
+
 # Optional: cap upcoming prop/schedule reads. Defaults to 7 and is capped at 7.
 DASHBOARD_MAX_UPCOMING_PROP_DAYS=7
 ```
+
+There is deliberately **no** `VITE_SUPABASE_ANON_KEY` here. The browser never talks to
+Supabase directly — it goes through `/api/*`, which holds the service key — and
+`supabase/migrations/20261223_revoke_anon_read.sql` revokes the `anon` role's read
+access entirely, so the key would not work even if it were set.
 
 ## Repository Guide
 

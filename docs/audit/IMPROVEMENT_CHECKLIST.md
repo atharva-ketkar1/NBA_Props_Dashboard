@@ -1,8 +1,25 @@
 # Improvement Checklist
 
-> **Status:** Section 1 implemented 2026-10-21 and reviewed — changes are in the working
-> tree, uncommitted. The `[M]` helper-consolidation item in Section 1 was deliberately
-> deferred (see the note on it). Sections 2-6 are untouched.
+> **Status (2026-12-23):** Section 1 implemented 2026-10-21 and reviewed. The `[M]`
+> helper-consolidation item in Section 1 was deliberately deferred (see the note on it).
+>
+> Sections 2-6 are **no longer untouched** — this header claimed so until 2026-12-23 and
+> was misleading by then:
+>
+> - **Section 2 alerting is done**, and larger than what was asked for:
+>   `utils/health_ledger.py` + `utils/alert_push.py` + `utils/health_monitor.py` track 26
+>   units with a promotion rule, ntfy delivery and a heartbeat. See CLAUDE.md's "Failure
+>   alerting". The artifact-validation item under it is still open.
+> - **Section 6 CI is done** — `.github/workflows/ci.yml` runs pytest, `tsc --noEmit` and
+>   the similar-players recall gate. "2 unit tests for about 32k lines" is now 50 test
+>   files and 891 passing tests, so the Section 6 test item is substantially done too.
+> - **Sections 7 and 8 migrations are applied.** `player_season_splits` holds 579 player
+>   rows and `team_season_defense` 30 — exactly the predicted counts — and roster stamping
+>   is live (the live read returns 541 of 665 players).
+> - **Section 3 is in progress as of 2026-12-23** — see the per-item notes below.
+>
+> Sections 4 and 5 (refactors and perf) are genuinely untouched, and `edge_score.py` has
+> grown from 6,540 lines to 9,388 since this was written.
 
 Actionable follow-ups from the full-flow review of 2026-10-20. Paths are repo-relative;
 line numbers were accurate at commit `b9fb890` and may drift.
@@ -115,26 +132,75 @@ Tags: **[S]** small (< 1h) · **[M]** medium (a few hours) · **[L]** large (a d
   `game_markets_current`, `nba_injury_reports_current`, and `historical_player_props` exist only
   in the live Supabase project — the DB is currently not rebuildable. One
   `supabase db dump --schema-only` into `supabase/migrations/` fixes it.
+  **In progress 2026-12-23.** `supabase db dump` is not available: the Supabase CLI is not
+  installed, Docker is not installed, and — the binding constraint — **no direct Postgres
+  credential exists in this repo or on the dev machine**. Every Supabase credential here is a
+  PostgREST API key, which cannot execute DDL or read `information_schema`; `pg_dump` is
+  installed (postgresql@17) but has nothing to connect with. Two ways forward: fetch the DB
+  password from the dashboard (Settings → Database) and dump for real, or introspect from the
+  SQL editor. Taking the second — `backend/scripts/introspect_schema.sql` emits the whole
+  public schema as one JSON cell to paste back, needing no new credential. It is **not** a
+  migration and must not be applied as one; it also lives outside `supabase/` because
+  `.gitignore:49` would silently untrack it there.
+  - Why not reconstruct from code: the writer dicts and `*.jsonl.gz` dumps give good column
+    names and primary keys for 5 of 9 tables, but types, nullability and defaults would be
+    guesses that *read* as authoritative in a migration file. Worse than nothing.
 
 ## 3. Security
 
-- [ ] **[S] Revoke `anon` select.** `supabase/migrations/20260321_public_dashboard_readonly_rls.sql`
+- [x] **[S] Revoke `anon` select.** `supabase/migrations/20260321_public_dashboard_readonly_rls.sql`
   grants `anon`/`authenticated` `select ... using (true)` on every table. No client code imports
   supabase-js any more and the built bundle is clean (verified: no anon key, no project URL in
   `dist/`), so the browser does not need anon access at all. Revoking it is strictly stronger
   than the `x-propx-client` header check and the in-memory limiter, and it is one migration.
+  **Done 2026-12-23** via `supabase/migrations/20261223_revoke_anon_read.sql`. Two corrections
+  to the description above, both found while doing it:
+  - It was **not** "one migration" worth of grants — it is **10 tables plus a schema-level
+    `grant usage`**, across four files. `20260401` (`edge_scores_current`), `20261021`
+    (`game_markets_closing`) and `20261022` (`player_season_splits`, `team_season_defense`)
+    each added their own after this item was written. Revoking only the original six leaves
+    the data behind `/api/edge` and `/api/season-splits` readable and looks finished.
+  - Measured before revoking: all 10 returned rows to the anon key over PostgREST, so the
+    exposure was real rather than theoretical.
 
-- [ ] **[S] Remove the unused `VITE_SUPABASE_*` vars** from `frontend/.env` and the Vercel project,
+- [x] **[S] Remove the unused `VITE_SUPABASE_*` vars** from `frontend/.env` and the Vercel project,
   so a future `import.meta.env.VITE_SUPABASE_ANON_KEY` reference cannot re-inline the key into
-  the bundle.
+  the bundle. **Code side done 2026-12-23**: `getSupabaseAdmin()` no longer falls back to
+  `VITE_SUPABASE_URL` / `VITE_SUPABASE_ANON_KEY`. That fallback mattered more than "unused"
+  suggests — it was the server client's last-resort key, so a missing service key degraded
+  *silently* onto the anon role instead of failing. Deleting the vars from Vercel (set on
+  production, preview and development) is the manual half of this item.
 
-- [ ] **[S] Set a dedicated `API_SIGNING_SECRET`.** `frontend/api/_lib/access.ts:44` falls back to
+- [x] **[S] Set a dedicated `API_SIGNING_SECRET`.** `frontend/api/_lib/access.ts:44` falls back to
   signing access tokens with the Supabase secret key. Key reuse, not an exposure — but cheap to
-  separate.
+  separate. **Documented 2026-12-23** in README's env block (it appeared in no doc at all,
+  alongside `OPERATOR_ACCESS_SECRET`); setting the value in Vercel is a manual step. Note it
+  is itself a rotation: every outstanding token breaks, bounded by the 10-minute TTL, and
+  `propx_sid` is unsigned so sessions survive.
 
 - [ ] **[S] Bound the rate-limit map.** `frontend/api/_lib/http.ts:25` never evicts bucket keys;
   entries accumulate per IP for the life of the serverless instance. Evict empty buckets on
   sweep, or move to the Upstash-backed limiter the README already recommends.
+  **Attempted and reverted 2026-12-23 — a TTL sweep does not fix this. Do not retry that
+  shape.** Measurements, so the next attempt starts from evidence:
+  - A TTL sweep evicts a key only once its newest timestamp is older than the longest window
+    (24h). Memory pressure comes from *many young* keys, not old idle ones, so it reclaims
+    nothing where it matters: 60,000 distinct young keys pushed through `enforceRateLimit`,
+    then a forced sweep, reclaimed **0**.
+  - For any eviction at all, one lambda must live **>24h** *and* hold ≥5,000 keys at that
+    moment. Vercel reaps idle instances in minutes and this repo redeploys production on
+    every push to `main`, so that state barely occurs. The committed version would have cost
+    a per-request branch and a periodic O(size) scan to handle a case that does not happen.
+  - Steady-state ceiling is `24h × distinct-key arrival rate`, not the sweep threshold:
+    10 new keys/sec ≈ 864,000 entries ≈ 180–215MB of lambda heap at ~200–250B/entry.
+  - **The real fix is a hard size ceiling**, evicting keys whose entire array already sits
+    outside their own window. That needs `windowMs` stored per key (it is not today), i.e. a
+    `Map<string, {windowMs, timestamps}>` — a design change, not a patch.
+  - The trap any attempt must respect: `track-record.ts:86` keeps a 500-per-24h quota keyed by
+    *session id*, folded into the bucket name, so those keys are both long-lived and unbounded
+    in cardinality. Any eviction TTL under 24h silently hands a session a fresh 500 requests.
+    Test that boundary at `now - (DAY_MS - 1)`, not at 23h: a fixture anchored at 23h passes
+    for every TTL down to 23h − 399ms, leaving the whole dangerous 23–24h band green.
 
 ## 4. Architecture
 
