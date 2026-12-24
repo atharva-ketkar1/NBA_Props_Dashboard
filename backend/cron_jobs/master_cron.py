@@ -507,11 +507,20 @@ def run_nba_injury_report_if_needed(now, state, dry_run=False):
                 min_refresh_interval_seconds=interval_seconds,
             )
             payload = result.get("payload") if isinstance(result, dict) else {}
-            # Only evidence when there are games to report on: an injury report
-            # with zero player rows is the correct answer on a gameless day, and
-            # three of those in a row is the empty-streak threshold.
-            injury_rows = ((payload or {}).get("player_row_count")
-                           if (payload or {}).get("game_count") else None)
+            # Only evidence when there are games to report on AND the league has
+            # actually released the report for them: zero player rows is the correct
+            # answer both on a gameless day and in the hours before every team's
+            # report is due (every team still shows NOT YET SUBMITTED), and three of
+            # those in a row is the empty-streak threshold. Without the second check,
+            # the pre-deadline window on every game day -- not just a real break --
+            # trips the same "broken" promotion as the 2026-11-20 incident.
+            game_count = (payload or {}).get("game_count") or 0
+            not_submitted_teams = (payload or {}).get("not_submitted_team_count") or 0
+            injury_rows = (
+                None
+                if not game_count or not_submitted_teams >= 2 * game_count
+                else (payload or {}).get("player_row_count")
+            )
             log_status(
                 logger,
                 "OK",

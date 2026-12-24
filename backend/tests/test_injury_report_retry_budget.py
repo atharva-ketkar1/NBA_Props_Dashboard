@@ -144,6 +144,28 @@ class InjuryReportRetryBudgetTests(unittest.TestCase):
         # The timer half already worked before this change; the three keys above are new.
         self.assertGreater(self.state["last_nba_injury_report_refresh_time"], 0)
 
+    def test_a_report_not_yet_submitted_by_any_team_does_not_count_as_empty(self):
+        # 2026-12-24: 5 games on the slate, zero player rows, but every one of the
+        # 10 teams is still "NOT YET SUBMITTED" -- the report just isn't released
+        # yet, hours before an evening tip. That must not look like the 2026-11-20
+        # breakage to health_ledger, which only forgives a gameless day (rows=None)
+        # unless this case is forgiven the same way.
+        not_yet_released = {
+            "payload": {
+                "game_count": 5,
+                "player_row_count": 0,
+                "not_submitted_team_count": 10,
+            },
+            "refreshed": True,
+        }
+        start = datetime(2026, 12, 24, 10, 35, tzinfo=ET)
+
+        with patch("utils.upsert_nba_injury_report.upsert_nba_injury_report_from_file"), \
+                patch.object(mc.health_ledger, "record_success") as record_success:
+            self._run(start, lambda **kwargs: not_yet_released)
+
+        record_success.assert_called_once_with("scraper:nba_injury_report", rows=None)
+
 
 if __name__ == "__main__":
     unittest.main()
