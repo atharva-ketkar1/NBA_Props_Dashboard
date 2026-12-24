@@ -30,6 +30,8 @@ Usage:
     python3 scripts/sync_all_data.py --vm-only
     python3 scripts/sync_all_data.py --supabase-only
     python3 scripts/sync_all_data.py --mirror         # allow rsync --delete
+    python3 scripts/sync_all_data.py --supabase-only --push   # dumps -> archive repo
+    python3 scripts/sync_all_data.py --no-compress    # plain .jsonl, not .jsonl.gz
 
 Exit codes: 0 all requested sources synced, 1 one or more failed. A failure in
 one source never stops the other -- a Supabase outage should still get you the
@@ -40,6 +42,7 @@ from __future__ import annotations
 
 import argparse
 import csv
+import gzip
 import json
 import os
 import shutil
@@ -235,16 +238,26 @@ def _fetch_page(base: str, key: str, table: str, order: str,
     url = "%s/rest/v1/%s?select=*&order=%s.asc&limit=%d&offset=%d" % (
         base, urllib.parse.quote(table), urllib.parse.quote(order), limit, offset,
     )
-    req = urllib.request.Request(
-        url, headers={"apikey": key, "Authorization": "Bearer " + key}
-    )
+    req = urllib.request.Request(url, headers={
+        "apikey": key,
+        "Authorization": "Bearer " + key,
+        # JSON rows of game logs compress ~25x, and the read timeout below is
+        # spent almost entirely receiving bytes, so asking for gzip is the
+        # difference between a 42 MB page and under 2 MB on the wire. urllib
+        # does not request or decode this on its own.
+        "Accept-Encoding": "gzip",
+    })
     with urllib.request.urlopen(req, timeout=SUPABASE_TIMEOUT) as resp:
-        page = json.load(resp)
+        raw = resp.read()
+        if (resp.headers.get("Content-Encoding") or "").lower() == "gzip":
+            raw = gzip.decompress(raw)
+    page = json.loads(raw)
     return page if isinstance(page, list) else None
 
 
 def fetch_table_to_jsonl(
     base: str, key: str, table: str, order: str, out_path: Path, page_size: int,
+    compress: bool = True,
 ) -> Optional[int]:
     """Stream a whole table to JSON Lines. None means the table does not exist.
 
@@ -267,8 +280,9 @@ def fetch_table_to_jsonl(
     total = 0
     offset = 0
     limit = max(MIN_SUPABASE_PAGE, int(page_size))
+    opener = (lambda: gzip.open(tmp, "wt", compresslevel=6)) if compress else (lambda: tmp.open("w"))
     try:
-        with tmp.open("w") as handle:
+        with opener() as handle:
             while True:
                 try:
                     page = _fetch_page(base, key, table, order, limit, offset)
@@ -297,7 +311,7 @@ def fetch_table_to_jsonl(
     return total
 
 
-def sync_supabase(*, dry_run: bool) -> bool:
+def sync_supabase(*, dry_run: bool, compress: bool = True) -> bool:
     base, key = _supabase_creds()
     if not base or not key:
         _log("  SUPABASE_URL / SUPABASE_SERVICE_KEY not set (looked in backend/.env); "
@@ -311,10 +325,12 @@ def sync_supabase(*, dry_run: bool) -> bool:
         if dry_run:
             _log("  %-28s would page out (order by %s)" % (table, order))
             continue
-        out_path = SUPABASE_DIR / ("%s.jsonl" % table)
+        suffix = "jsonl.gz" if compress else "jsonl"
+        out_path = SUPABASE_DIR / ("%s.%s" % (table, suffix))
         try:
             rows = fetch_table_to_jsonl(
                 base, key, table, order, out_path, int(spec.get("page", SUPABASE_PAGE)),
+                compress=compress,
             )
         except Exception as exc:
             _log("  %-28s FAILED: %s" % (table, exc))
@@ -334,15 +350,18 @@ def sync_supabase(*, dry_run: bool) -> bool:
             "row_count": rows,
             "order": order,
             "note": spec.get("note"),
-            "format": "jsonl",
+            "format": suffix,
         }, indent=2))
-        # An earlier run of this script wrote <table>.json in the wrapped
-        # format. Leaving both would give two copies of the same table that
-        # disagree the next time one of them is refreshed.
-        legacy = SUPABASE_DIR / ("%s.json" % table)
-        if legacy.exists():
-            legacy.unlink()
-            _log("    removed superseded %s" % legacy.name)
+        # Earlier runs wrote <table>.json (wrapped) and <table>.jsonl
+        # (uncompressed). Leaving them would give two or three copies of the
+        # same table that disagree the next time one of them is refreshed.
+        superseded = [SUPABASE_DIR / ("%s.json" % table)]
+        if compress:
+            superseded.append(SUPABASE_DIR / ("%s.jsonl" % table))
+        for legacy in superseded:
+            if legacy.exists():
+                legacy.unlink()
+                _log("    removed superseded %s" % legacy.name)
         _log("  %-28s %7d rows -> %s (%s)"
              % (table, rows, out_path.relative_to(BACKEND_DIR), _human(out_path.stat().st_size)))
     return ok
@@ -421,7 +440,8 @@ def inventory() -> None:
             except (OSError, ValueError):
                 _log("  %-38s unreadable" % path.name)
                 continue
-            data_path = SUPABASE_DIR / ("%s.jsonl" % head.get("table"))
+            data_path = SUPABASE_DIR / ("%s.%s" % (head.get("table"),
+                                                   head.get("format") or "jsonl"))
             _log("  %-30s %7d rows  %6s  pulled %s"
                  % (head.get("table"), head.get("row_count", -1),
                     _human(data_path.stat().st_size if data_path.exists() else None),
@@ -459,6 +479,14 @@ def main() -> int:
     parser.add_argument("--inventory", action="store_true",
                         help="Report what is on disk and exit without transferring.")
     parser.add_argument("--dry-run", action="store_true")
+    parser.add_argument("--no-compress", action="store_true",
+                        help="Write plain .jsonl instead of .jsonl.gz. The dumps are a "
+                             "backup nothing reads directly, so they are gzipped by "
+                             "default; use this only to grep one in place.")
+    parser.add_argument("--push", action="store_true",
+                        help="After the Supabase half, zip backend/data/supabase and "
+                             "push it to the private archive repo as a Release asset "
+                             "(needs an authenticated gh CLI).")
     parser.add_argument("--mirror", action="store_true",
                         help="Pass --delete to rsync, removing local-only files. "
                              "Off by default: this script collects data, it does not prune.")
@@ -480,8 +508,20 @@ def main() -> int:
     if do_supabase:
         _log("")
         _log("=== Supabase ===")
-        if not sync_supabase(dry_run=args.dry_run):
+        if not sync_supabase(dry_run=args.dry_run, compress=not args.no_compress):
             failures.append("supabase")
+        if args.push and not args.dry_run:
+            # Non-fatal, same as pull_vm_data.sh's call to push_current_data.py:
+            # a failed off-machine copy must not condemn a good local sync.
+            _log("")
+            _log("=== Push to %s ===" % os.environ.get(
+                "ARCHIVE_REPO", "atharva-ketkar1/NBA_Dashboard_data_archive"))
+            res = subprocess.run(
+                [sys.executable, str(BACKEND_DIR / "scripts" / "push_supabase_dumps.py")],
+                check=False,
+            )
+            if res.returncode != 0:
+                _log("  push failed (local dumps are intact); see above")
 
     if not args.dry_run:
         inventory()
