@@ -118,12 +118,47 @@ def _parse_sync_key(sync_key):
     }
 
 
+def _parse_env_int(name, fallback, minimum=0):
+    raw_value = os.getenv(name, str(fallback))
+    try:
+        parsed = int(raw_value)
+    except (TypeError, ValueError):
+        parsed = fallback
+    return max(minimum, parsed)
+
+
+# How many American-odds points of jitter to absorb before a row counts as
+# "changed" for sync purposes. `upsert_market_history._line_fingerprint`
+# drops odds from its comparison entirely, reasoning that juice jitters a
+# cent or two on most ticks and nobody reads a sparkline closely enough to
+# notice -106 becoming -104. This table can't do that -- it's the live board
+# the frontend reads directly, not an archival series where odds "ride
+# along" on kept entries -- so a real market move still has to land
+# immediately. Rounding to the nearest N points only absorbs sub-N noise;
+# measured against pg_stat_statements on 2026-12-23, player_props was the
+# single largest disk-I/O-dirtying query in the project (~260k dirtied
+# blocks), almost double the already-delta-encoded line_movements, because
+# this fingerprint compared odds exactly and rewrote the row on every tick.
+ODDS_JITTER_QUANTIZE_CENTS = _parse_env_int("PLAYER_PROPS_ODDS_QUANTIZE_CENTS", 5)
+
+
+def _quantize_odds(value, bucket):
+    if value is None or not bucket:
+        return value
+    return int(round(value / bucket)) * bucket
+
+
 def _row_fingerprint(row):
+    over_odds = _normalize_int(row.get("over_odds"))
+    under_odds = _normalize_int(row.get("under_odds"))
+    implied = _normalize_float(row.get("implied"), default=0.0)
     payload = {
         "line": _normalize_float(row.get("line")),
-        "over_odds": _normalize_int(row.get("over_odds")),
-        "under_odds": _normalize_int(row.get("under_odds")),
-        "implied": _normalize_float(row.get("implied"), default=0.0),
+        "over_odds": _quantize_odds(over_odds, ODDS_JITTER_QUANTIZE_CENTS),
+        "under_odds": _quantize_odds(under_odds, ODDS_JITTER_QUANTIZE_CENTS),
+        # implied is derived from the odds pair, so it drifts by the same
+        # sub-N noise; round to the nearest percentage point to match.
+        "implied": None if implied is None else round(implied, 2),
     }
     serialized = json.dumps(payload, sort_keys=True, separators=(",", ":"), default=str)
     return hashlib.sha1(serialized.encode("utf-8")).hexdigest()
